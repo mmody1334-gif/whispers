@@ -70,7 +70,7 @@ fun PlayerScreen(ui: PlayerUi, onCollapse: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(fmtClock(ui.positionMs), size = 10, weight = FontWeight.Bold, color = WColors.Muted)
-            Text("-" + fmtClock((ui.durationMs - ui.positionMs).coerceAtLeast(0)), size = 10, weight = FontWeight.Bold, color = WColors.Muted)
+            Text(fmtClock(ui.durationMs.coerceAtLeast(0)), size = 10, weight = FontWeight.Bold, color = WColors.Muted)
         }
 
         Spacer(Modifier.height(18.dp))

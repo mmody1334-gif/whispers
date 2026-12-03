@@ -96,12 +96,20 @@ def main():
                 shot("04-player.png")
 
     print("== arabic home ==", flush=True)
-    sh("adb shell settings put system system_locales ar-EG")
-    sh(f"adb shell am force-stop {PKG}")
-    sh(f"adb shell am start -n {PKG}/.MainActivity")
-    time.sleep(14)
-    shot("05-home-ar.png")
-    sh("adb shell settings put system system_locales en-US")
+    # the app's language is chosen in Settings (fully EN or fully AR, never mixed)
+    if tap_text("Settings"):
+        time.sleep(4)
+        if tap_text("العربية"):
+            time.sleep(4)
+        shot("05-settings-ar.png")
+        if tap_text("الرئيسية") or tap_text("Home"):
+            time.sleep(6)
+        shot("06-home-ar.png")
+        # leave the app in English for the next run
+        if tap_text("الإعدادات") or tap_text("Settings"):
+            time.sleep(4)
+            tap_text("English")
+            time.sleep(3)
 
     print("== done ==", flush=True)
     return 0

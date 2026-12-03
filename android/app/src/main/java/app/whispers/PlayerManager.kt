@@ -121,7 +121,8 @@ object PlayerManager {
         val c = controller ?: return
         val artwork = Api.imgUrl(details.cover)?.let { android.net.Uri.parse(it) }
         val items = details.chapters.mapIndexed { idx, ch ->
-            val label = ch.title ?: "Part ${ch.n ?: (idx + 1)}"
+            val lang = prefs?.effectiveLang() ?: "en"
+            val label = ch.title ?: L.get("part_fmt", lang).format(ch.n ?: (idx + 1))
             val mdb = MediaMetadata.Builder()
                 .setTitle(label)
                 .setAlbumTitle(details.title)

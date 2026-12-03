@@ -122,6 +122,8 @@ export async function gaBook(urlOrSlug) {
     if (cand[0] && parseInt(cand[0][1]) >= 300) { cover = cand[0][0]; break; }
   }
   if (!cover) cover = imgs[0]?.[1] || null;
+  // upgrade WordPress thumbnails (…-50x50.jpg) to the full-size upload
+  if (cover) cover = cover.replace(/-\d+x\d+(\.(?:jpe?g|png|webp))(\?.*)?$/i, '$1');
   // audio chapters: direct mp3 links (ipaudio.club hosts GA files)
   const seen = new Set();
   const chapters = [];

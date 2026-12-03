@@ -132,7 +132,7 @@ fun Modifier.wCard(radius: Dp = 18.dp): Modifier = this
 @Composable
 fun SourceTag(src: String) {
     val (bg, ink, label) = when (src) {
-        "ga" -> Triple(WColors.TerraSoft, WColors.TerraDeep, "Tokybook")
+        "ga" -> Triple(WColors.TerraSoft, WColors.TerraDeep, "Golden")
         "lv" -> Triple(WColors.OliveSoft, WColors.OliveInk, "LibriVox")
         else -> Triple(WColors.BlueSoft, WColors.BlueInk, src)
     }
