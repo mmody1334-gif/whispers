@@ -1,6 +1,6 @@
 // GET /api/search?q=...
 // Unified search: GoldenAudiobooks (audio) + LibriVox (audio) + Open Library (metadata/covers).
-import { json, err, norm, gaSearch, splitGaTitle, lvSearch, olSearch } from './_shared.js';
+import { json, err, norm, gaSearch, splitGaTitle, lvSearch, olSearch, iaSearch, ytSearch, podSearch } from './_shared.js';
 
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Range, Content-Type' } });
@@ -11,10 +11,21 @@ export async function onRequestGet({ request }) {
   const q = (url.searchParams.get('q') || '').trim();
   if (q.length < 2) return err('query too short', 400);
 
-  const [gaR, lvR, olR] = await Promise.allSettled([gaSearch(q), lvSearch(q), olSearch(q)]);
+  const arabic = /[\u0600-\u06FF]/.test(q);
+  const [gaR, lvR, olR, iaR, ytR, podR] = await Promise.allSettled([
+    gaSearch(q),
+    lvSearch(q),
+    olSearch(q),
+    iaSearch(q, { arabic }),
+    ytSearch(q),
+    podSearch(q, { country: arabic ? 'EG' : 'US' }),
+  ]);
   const ga = gaR.status === 'fulfilled' ? gaR.value : [];
   const lv = lvR.status === 'fulfilled' ? lvR.value : [];
   const ol = olR.status === 'fulfilled' ? olR.value : [];
+  const ia = iaR.status === 'fulfilled' ? iaR.value : [];
+  const yt = ytR.status === 'fulfilled' ? ytR.value : [];
+  const pod = podR.status === 'fulfilled' ? podR.value : [];
 
   const byKey = new Map();
   const keyOf = (title, author) => `${norm(title)}|${norm(author || '').split(' ').pop() || ''}`;
@@ -48,6 +59,25 @@ export async function onRequestGet({ request }) {
     });
   }
 
+  for (const b of ia) {
+    const e = entry(b.title, b.creator);
+    e.cover = e.cover || b.cover;
+    e.year = e.year || b.year;
+    e.sources.push({ src: 'ia', id: b.id, cover: b.cover });
+  }
+
+  for (const v of yt) {
+    const e = entry(v.title, v.author);
+    e.cover = e.cover || v.cover;
+    e.sources.push({ src: 'yt', id: v.id, cover: v.cover, totalSecs: v.secs });
+  }
+
+  for (const p of pod) {
+    const e = entry(p.title, p.author);
+    e.cover = e.cover || p.cover;
+    e.sources.push({ src: 'pod', id: p.id, cover: p.cover });
+  }
+
   // Open Library: enrich covers/language/year, and add title-only matches at the end
   for (const d of ol) {
     const author = d.author_name?.[0] || null;
@@ -78,7 +108,7 @@ export async function onRequestGet({ request }) {
   return json({
     query: q,
     count: results.length,
-    providers: { goldenaudiobooks: ga.length, librivox: lv.length, openlibrary: ol.length },
+    providers: { goldenaudiobooks: ga.length, librivox: lv.length, openlibrary: ol.length, archive: ia.length, youtube: yt.length, podcasts: pod.length },
     results,
   });
 }

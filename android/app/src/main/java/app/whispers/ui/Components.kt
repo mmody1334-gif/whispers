@@ -134,6 +134,9 @@ fun SourceTag(src: String) {
     val (bg, ink, label) = when (src) {
         "ga" -> Triple(WColors.TerraSoft, WColors.TerraDeep, "Golden")
         "lv" -> Triple(WColors.OliveSoft, WColors.OliveInk, "LibriVox")
+        "ia" -> Triple(WColors.BlueSoft, WColors.BlueInk, "Archive")
+        "yt" -> Triple(WColors.RedSoft, WColors.RedInk, "YouTube")
+        "pod" -> Triple(WColors.GoldSoft, WColors.GoldInk, "Podcast")
         else -> Triple(WColors.BlueSoft, WColors.BlueInk, src)
     }
     Box(

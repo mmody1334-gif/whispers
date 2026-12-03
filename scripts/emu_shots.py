@@ -38,6 +38,23 @@ def ui_xml():
     return sh("adb pull /sdcard/ui.xml /tmp/ui.xml && cat /tmp/ui.xml", timeout=60)
 
 
+def find_text(substr):
+    """Return (cx, cy, y_bottom, text) of the first visible node whose text contains substr."""
+    xml = ui_xml()
+    low = substr.lower()
+    for m in re.finditer(r'<node[^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
+        if low in m.group(1).lower():
+            x = (int(m.group(2)) + int(m.group(4))) // 2
+            y = (int(m.group(3)) + int(m.group(5))) // 2
+            return (x, y, int(m.group(5)), m.group(1))
+    return None
+
+
+def tap_at(x, y):
+    print(f"  tap at {x},{y}", flush=True)
+    sh(f"adb shell input tap {x} {y}")
+
+
 def tap_text(substr, ci=0):
     """Tap the center of the first visible node whose text contains substr (case-insensitive)."""
     xml = ui_xml()
@@ -128,9 +145,42 @@ def main():
             time.sleep(4)
         shot("05-settings-ar.png")
         if tap_text("الرئيسية"):
-            time.sleep(8)
+            time.sleep(9)
         shot("06-home-ar.png")
-        # leave the app in English for the next run
+
+        print("== arabic novel (archive row) ==", flush=True)
+        # the Arabic row is first on home; tap the first book under its title
+        found = find_text("روايات عربية")
+        if not found:
+            # EN label fallback if the toggle did not stick
+            found = find_text("Arabic novels")
+        if found:
+            _, ty, ybottom, t = found
+            print(f"  arabic row title '{t}' bottom at {ybottom}", flush=True)
+            wm = sh("adb shell wm size")
+            width = 1080
+            m = re.search(r'(\d+)x(\d+)', wm)
+            if m:
+                width = int(m.group(1))
+            tap_at(width - 140, ybottom + 264)  # RTL: first card sits at the right edge
+            time.sleep(9)  # details fetch incl. chapter list
+            # confirm we are on details by its listen button
+            xml = ui_xml()
+            if "استمع" in xml or "Listen" in xml:
+                shot("07-details-ar-novel.png")
+                if tap_text("استمع"):
+                    time.sleep(14)
+                    shot("08-player-ar-novel.png")
+            else:
+                print("  !! first book tap did not open details", flush=True)
+        else:
+            print("  !! arabic row not found on home", flush=True)
+
+        # back to home, then leave the app in English for the next run
+        sh("adb shell input keyevent 4")
+        time.sleep(2)
+        sh("adb shell input keyevent 4")
+        time.sleep(2)
         if tap_text("الإعدادات"):
             time.sleep(4)
             tap_text("English")

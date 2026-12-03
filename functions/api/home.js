@@ -1,6 +1,6 @@
 // GET /api/home
 // Curated home rows for the app (server-driven content).
-import { json, gaCategory, splitGaTitle, lvLatest } from './_shared.js';
+import { json, gaCategory, splitGaTitle, lvLatest, iaSearch } from './_shared.js';
 
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Range, Content-Type' } });
@@ -15,6 +15,22 @@ const GA_ROWS = [
 
 export async function onRequestGet() {
   const rows = [];
+
+  // Arabic novels first (the owner's top priority): Internet Archive Arabic audio
+  const arR = await iaSearch('\u0631\u0648\u0627\u064A\u0629 \u0635\u0648\u062A\u064A\u0629', { arabic: true, max: 12 }).catch(() => []);
+  if (arR.length) {
+    rows.push({
+      key: 'arabic-novels',
+      title: 'Arabic novels',
+      titleAr: '\u0631\u0648\u0627\u064A\u0627\u062A \u0639\u0631\u0628\u064A\u0629',
+      items: arR.map((b) => ({
+        title: b.title,
+        author: b.creator,
+        cover: b.cover,
+        sources: [{ src: 'ia', id: b.id, cover: b.cover }],
+      })),
+    });
+  }
 
   const cats = await Promise.allSettled(GA_ROWS.map((r) => gaCategory(r.slug, 12)));
   cats.forEach((c, i) => {

@@ -113,8 +113,9 @@ fun SearchScreen(onOpenBook: (BookSummary, AudioSource) -> Unit) {
                 }
             }
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-                items(results!!) { b ->
-                    val src = b.sources.firstOrNull() ?: return@items
+                // metadata-only matches (no playable source) must not leave empty slots
+                items(results!!.filter { it.sources.isNotEmpty() }) { b ->
+                    val src = b.sources.first()
                     Row(
                         Modifier
                             .fillMaxWidth()
