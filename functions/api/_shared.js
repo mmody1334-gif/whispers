@@ -39,7 +39,10 @@ const ENTITIES = {
   '#8220': '“', '#8221': '”', '#8211': '–', '#8212': '—', '#038': '&', '#8230': '…', nbsp: ' ',
 };
 export function decodeEntities(s = '') {
-  return s.replace(/&(#\d+|[a-zA-Z]+);/g, (m, e) => ENTITIES[e] ?? m);
+  return s
+    .replace(/&#x([0-9a-fA-F]+);/g, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&([a-zA-Z]+);/g, (m, e) => ENTITIES[e] ?? m);
 }
 
 export function stripTags(s = '') {
@@ -296,8 +299,7 @@ export async function podSearch(q, { country = 'US', max = 10 } = {}) {
 
 const cdata = (s) => (s ? s.replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '').trim() : s);
 
-export async function podBook(feedUrl) {
-  const xml = await fetchText(feedUrl, 12000);
+export function parseFeedXml(xml) {
   const pick = (s, re) => re.exec(s)?.[1]?.trim() || null;
   const chanTitle = cdata(pick(xml, /<title>([\s\S]*?)<\/title>/));
   const chanImg = pick(xml, /<itunes:image[^>]+href="([^"]+)"/) || pick(xml, /<image>[\s\S]*?<url>([^<]+)<\/url>/);
@@ -306,8 +308,20 @@ export async function podBook(feedUrl) {
     if (chapters.length >= 200) break;
     const b = m[1];
     const enc = /<enclosure[^>]+url="([^"]+)"/.exec(b)?.[1];
-    if (!enc || !/^https:\/\//.test(enc)) continue;
+    if (!enc || !/^https:\/\//.test(decodeEntities(enc))) continue;
     chapters.push({ n: chapters.length + 1, title: cdata(pick(b, /<title>([\s\S]*?)<\/title>/)), url: decodeEntities(enc), secs: null });
+  }
+  if (!chapters.length) {
+    // Atom: <entry> with <link rel="enclosure" href="...">
+    for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+      if (chapters.length >= 200) break;
+      const b = m[1];
+      const enc = /<link[^>]+rel="enclosure"[^>]+href="([^"]+)"/.exec(b)?.[1]
+        || /<link[^>]+href="([^"]+)"[^>]+rel="enclosure"/.exec(b)?.[1];
+      const u = enc ? decodeEntities(enc) : null;
+      if (!u || !/^https:\/\//.test(u)) continue;
+      chapters.push({ n: chapters.length + 1, title: cdata(pick(b, /<title>([\s\S]*?)<\/title>/)), url: u, secs: null });
+    }
   }
   return {
     title: chanTitle,
@@ -315,6 +329,141 @@ export async function podBook(feedUrl) {
     description: stripTags(cdata(pick(xml, /<description>([\s\S]*?)<\/description>/) || '')).slice(0, 600),
     cover: chanImg,
     language: null,
+    chapters,
+  };
+}
+
+export async function podBook(feedUrl) {
+  return parseFeedXml(await fetchText(feedUrl, 12000));
+}
+
+// ---- paste-a-link extraction (src=lnk) ----
+
+// cover hosts the app's image proxy can load; anything else falls back to a generated cover
+const COVER_OK = [
+  /(^|\.)mzstatic\.com$/i, /(^|\.)archive\.org$/i, /(^|\.)librivox\.org$/i,
+  /(^|\.)openlibrary\.org$/i, /(^|\.)cloudfront\.net$/i, /(^|\.)amazonaws\.com$/i,
+  /(^|\.)googleusercontent\.com$/i, /(^|\.)rss\.com$/i, /(^|\.)libsyn\.com$/i,
+  /(^|\.)buzzsprout\.com$/i, /(^|\.)podbean\.com$/i, /(^|\.)simplecastaudio\.com$/i,
+  /(^|\.)megaphone\.fm$/i, /(^|\.)omnycontent\.com$/i, /(^|\.)acast\.com$/i,
+  /(^|\.)transistor\.fm$/i, /(^|\.)captivate\.fm$/i, /(^|\.)ssl\.hwcdn\.net$/i,
+];
+export function safeCover(u) {
+  if (!u) return null;
+  try { return COVER_OK.some((re) => re.test(new URL(u).hostname)) ? u : null; } catch { return null; }
+}
+
+const AUDIO_RE = /\.(mp3|m4a|aac|ogg|opus|wav|flac)([?#].*)?$/i;
+
+function absUrl(base, href) {
+  try {
+    const u = new URL(href, base);
+    if (u.protocol === 'http:') u.protocol = 'https:';
+    return u.protocol === 'https:' ? u.href : null;
+  } catch { return null; }
+}
+
+function prettyName(u) {
+  try {
+    let b = decodeURIComponent(new URL(u).pathname.split('/').pop() || '');
+    b = b.replace(AUDIO_RE, '').replace(/[_+.]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return b || null;
+  } catch { return null; }
+}
+
+/**
+ * Turn a user-pasted link into a book:
+ *  - direct audio file (by extension or content-type) -> one chapter
+ *  - RSS/Atom podcast feed -> episodes as chapters
+ *  - HTML page -> <audio>/<source>/og:audio/plain mp3 links as chapters
+ * Throws Error('bad_link' | 'youtube_blocked' | 'no_audio' | 'fetch NNN').
+ */
+export async function lnkBook(pageUrl) {
+  let target;
+  try { target = new URL((pageUrl || '').trim()); } catch { throw new Error('bad_link'); }
+  if (target.protocol === 'http:') target.protocol = 'https:';
+  if (target.protocol !== 'https:') throw new Error('bad_link');
+  const host = target.hostname.toLowerCase();
+  if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(host)) throw new Error('youtube_blocked');
+
+  // direct audio file by extension: headers only, never download the body
+  if (AUDIO_RE.test(target.pathname)) {
+    try {
+      const h = await fetch(target.href, {
+        method: 'HEAD', signal: AbortSignal.timeout(8000),
+        headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36' },
+      });
+      if (h.ok) {
+        const ct = (h.headers.get('content-type') || '').toLowerCase();
+        if (ct && !ct.startsWith('audio/') && !ct.includes('octet-stream') && !ct.includes('mpeg')) throw new Error('no_audio');
+      }
+    } catch (e) { if (e.message === 'no_audio') throw e; /* HEAD unsupported: trust the extension */ }
+    return {
+      title: prettyName(target.href) || host, author: null, description: '', cover: null, language: null,
+      chapters: [{ n: 1, title: null, url: target.href, secs: null }],
+    };
+  }
+
+  const res = await fetch(target.href, {
+    redirect: 'follow', signal: AbortSignal.timeout(12000),
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+      Accept: 'text/html,application/rss+xml,application/atom+xml,application/xml,text/xml,audio/*,*/*',
+    },
+  });
+  if (!res.ok) throw new Error(`fetch ${res.status}`);
+  const ctype = (res.headers.get('content-type') || '').toLowerCase();
+  // audio served without an audio-looking path
+  if (ctype.startsWith('audio/')) {
+    return {
+      title: prettyName(res.url) || host, author: null, description: '', cover: null, language: null,
+      chapters: [{ n: 1, title: null, url: res.url, secs: null }],
+    };
+  }
+  const body = (await res.text()).slice(0, 2000000);
+
+  // RSS / Atom feed
+  if (ctype.includes('xml') || /^\s*<\?xml|^\s*<(rss|feed|rdf)\b/i.test(body)) {
+    const b = parseFeedXml(body);
+    if (!b.chapters.length) throw new Error('no_audio');
+    b.cover = safeCover(b.cover);
+    return b;
+  }
+
+  // HTML page
+  const html = body;
+  const meta = (prop) => {
+    const re1 = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i').exec(html);
+    if (re1) return re1[1].trim();
+    return new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${prop}["']`, 'i').exec(html)?.[1]?.trim() || null;
+  };
+  const rawTitle = meta('og:title') || meta('twitter:title') || (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] || null);
+  const title = rawTitle ? stripTags(rawTitle).slice(0, 200) : null;
+  const cover = safeCover(meta('og:image') || meta('twitter:image') ? absUrl(res.url, decodeEntities(meta('og:image') || meta('twitter:image'))) : null);
+  const found = [];
+  const seen = new Set();
+  const add = (u) => {
+    const a = absUrl(res.url, decodeEntities(u));
+    if (a && !seen.has(a) && found.length < 200) { seen.add(a); found.push(a); }
+  };
+  for (const m of html.matchAll(/<audio[^>]+src=["']([^"']+)["']/gi)) add(m[1]);
+  for (const m of html.matchAll(/<source[^>]+src=["']([^"']+)["']/gi)) if (AUDIO_RE.test(m[1]) || /type=["']audio/i.test(m[0])) add(m[1]);
+  const oga = meta('og:audio:secure_url') || meta('og:audio');
+  if (oga) add(oga);
+  for (const m of html.matchAll(/(?:href|src)=["']([^"']+\.(?:mp3|m4a|aac|ogg|opus|wav|flac)(?:\?[^"']*)?)["']/gi)) add(m[1]);
+  if (!found.length) throw new Error('no_audio');
+  // same recording in several formats (archive.org lists ogg + mp3): keep one, prefer mp3
+  const EXT_RANK = { mp3: 0, m4a: 1, aac: 2, ogg: 3, opus: 4, wav: 5, flac: 6 };
+  const byName = new Map();
+  for (const u of found) {
+    const key = prettyName(u) || u;
+    const ext = (AUDIO_RE.exec(u)?.[1] || '').toLowerCase();
+    const prev = byName.get(key);
+    if (!prev || (EXT_RANK[ext] ?? 9) < (EXT_RANK[prev.ext] ?? 9)) byName.set(key, { u, ext });
+  }
+  const chapters = [...byName.values()].map((f, i) => ({ n: i + 1, title: prettyName(f.u), url: f.u, secs: null }));
+  return {
+    title: title || host, author: null, description: '', cover, language: null,
     chapters,
   };
 }

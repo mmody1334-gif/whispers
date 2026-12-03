@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen(
     prefs: Prefs,
+    onOpenMenu: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenBook: (BookSummary, AudioSource) -> Unit,
     onResume: (Prefs.Progress) -> Unit,
@@ -54,7 +55,9 @@ fun HomeScreen(
         Spacer(Modifier.height(14.dp))
         // greeting
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
+            WIcon(WIcons.Menu, t("menu"), tint = WColors.Ink, size = 24.dp, modifier = Modifier.clickable { onOpenMenu() }.padding(4.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(t("greeting_evening"), size = 21, weight = FontWeight.Bold, display = true)
                     Spacer(Modifier.width(8.dp))

@@ -226,6 +226,7 @@ fun SourceTag(src: String) {
         "lv" -> Triple(WColors.OliveSoft, WColors.OliveInk, "LibriVox")
         "ia" -> Triple(WColors.BlueSoft, WColors.BlueInk, "Archive")
         "pod" -> Triple(WColors.GoldSoft, WColors.GoldInk, "Podcast")
+        "lnk" -> Triple(WColors.TerraSoft, WColors.TerraDeep, "Link")
         else -> Triple(WColors.BlueSoft, WColors.BlueInk, src)
     }
     Box(

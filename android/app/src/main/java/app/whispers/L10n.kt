@@ -77,6 +77,17 @@ object L {
         "ago_day_fmt" to "%d d ago",
         "just_now" to "just now",
         "offline_badge" to "Offline",
+        "menu" to "Menu",
+        "paste_link" to "Paste a link",
+        "paste_link_sub" to "An MP3 file, a podcast feed (RSS), or a page with audio. We extract it into a book.",
+        "paste_link_hint" to "https://…",
+        "paste_btn" to "Paste",
+        "fetch_btn" to "Bring the book",
+        "link_loading" to "Extracting audio…",
+        "link_err_no_audio" to "No audio found at this link.",
+        "link_err_youtube" to "YouTube links aren't supported.",
+        "link_err_bad" to "That doesn't look like a valid link.",
+        "link_err_fetch" to "Couldn't open this link. Check it and retry.",
     )
 
     private val ar = mapOf(
@@ -149,6 +160,17 @@ object L {
         "ago_day_fmt" to "من %d يوم",
         "just_now" to "دلوقتي",
         "offline_badge" to "أوفلاين",
+        "menu" to "القائمة",
+        "paste_link" to "الصق لينك",
+        "paste_link_sub" to "ملف MP3، فيد بودكاست (RSS)، أو صفحة فيها صوت. بنحوّله لكتاب جوّه التطبيق.",
+        "paste_link_hint" to "https://…",
+        "paste_btn" to "الصق",
+        "fetch_btn" to "هات الكتاب",
+        "link_loading" to "بنستخرج الصوت…",
+        "link_err_no_audio" to "ملقيناش أي صوت في اللينك ده.",
+        "link_err_youtube" to "لينكات يوتيوب مش مدعومة.",
+        "link_err_bad" to "اللينك ده مش صحيح.",
+        "link_err_fetch" to "مش قادرين نوصل للينك ده. اتأكد منه وجرب تاني.",
     )
 
     fun get(key: String, lang: String): String =

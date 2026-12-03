@@ -7,6 +7,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
+import androidx.compose.material.DrawerValue
+import androidx.compose.material.ModalDrawer
+import androidx.compose.material.rememberDrawerState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -15,6 +18,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.app.ActivityCompat
 import app.whispers.ui.*
+import kotlinx.coroutines.launch
 
 sealed class Screen {
     object Home : Screen()
@@ -46,6 +50,10 @@ class MainActivity : ComponentActivity() {
             val backStack = remember { mutableStateListOf<Screen>(Screen.Home) }
             val playerUi by PlayerManager.ui.collectAsState()
             val expanded by PlayerManager.expanded
+            val scope = rememberCoroutineScope()
+            val drawerState = rememberDrawerState(DrawerValue.Closed)
+            var showPaste by remember { mutableStateOf(false) }
+            fun goTab(tab: Screen) { backStack.clear(); backStack.add(tab) }
 
             LaunchedEffect(openPlayer) { if (openPlayer) PlayerManager.expanded.value = true }
 
@@ -53,12 +61,24 @@ class MainActivity : ComponentActivity() {
                 LocalLang provides lang,
                 LocalLayoutDirection provides if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
+                ModalDrawer(
+                    drawerState = drawerState,
+                    drawerBackgroundColor = WColors.Paper,
+                    drawerContent = {
+                        MenuDrawer(
+                            onPasteLink = { scope.launch { drawerState.close() }; showPaste = true },
+                            onGoLibrary = { scope.launch { drawerState.close() }; goTab(Screen.Library) },
+                            onGoSettings = { scope.launch { drawerState.close() }; goTab(Screen.Settings) },
+                        )
+                    },
+                ) {
                 Box(Modifier.fillMaxSize().background(WColors.Paper)) {
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f)) {
                             when (val s = backStack.last()) {
                                 is Screen.Home -> HomeScreen(
                                     prefs = prefs,
+                                    onOpenMenu = { scope.launch { drawerState.open() } },
                                     onOpenSearch = { backStack.add(Screen.Search) },
                                     onOpenBook = { b, src -> backStack.add(Screen.Details(b, src)) },
                                     onResume = { p ->
@@ -112,6 +132,14 @@ class MainActivity : ComponentActivity() {
                             PlayerScreen(playerUi) { PlayerManager.expanded.value = false }
                         }
                     }
+                }
+                }
+
+                if (showPaste) {
+                    PasteLinkDialog(
+                        onDismiss = { showPaste = false },
+                        onOpen = { b, src -> showPaste = false; backStack.add(Screen.Details(b, src)) },
+                    )
                 }
             }
         }

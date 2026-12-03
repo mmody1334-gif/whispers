@@ -122,7 +122,8 @@ object PlayerManager {
     /** Start (or resume) a book. `startIndex`/`startMs` resume from a saved point. */
     fun playBook(details: BookDetails, startIndex: Int = 0, startMs: Long = 0, gradIndex: Int = -1) {
         val c = controller ?: return
-        val artwork = Api.imgUrl(details.cover)?.let { android.net.Uri.parse(it) }
+        val direct = details.source.src == "lnk"
+        val artwork = (if (direct) details.cover else Api.imgUrl(details.cover))?.let { android.net.Uri.parse(it) }
         val labels = mutableListOf<String>()
         val items = details.chapters.mapIndexed { idx, ch ->
             val lang = prefs?.effectiveLang() ?: "en"
@@ -136,7 +137,7 @@ object PlayerManager {
             if (artwork != null) mdb.setArtworkUri(artwork)
             // play from disk when this part was downloaded, otherwise stream via the proxy
             val local = Downloads.localFile(details.source.key, ch.n ?: (idx + 1))
-            val uri = local?.let { android.net.Uri.fromFile(it) } ?: android.net.Uri.parse(Api.streamUrl(ch.url))
+            val uri = local?.let { android.net.Uri.fromFile(it) } ?: android.net.Uri.parse(if (direct) ch.url else Api.streamUrl(ch.url))
             MediaItem.Builder()
                 .setMediaId(details.source.key + "#" + (ch.n ?: idx))
                 .setUri(uri)

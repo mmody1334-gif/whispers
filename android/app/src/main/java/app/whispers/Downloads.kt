@@ -139,7 +139,8 @@ object Downloads {
         val f = fileFor(item)
         f.parentFile?.mkdirs()
         if (f.exists()) f.delete()
-        val req = DownloadManager.Request(Uri.parse(Api.streamUrl(item.url)))
+        // pasted-link books stream straight from their host; the proxy whitelist is for catalog sources
+        val req = DownloadManager.Request(Uri.parse(if (item.src == "lnk") item.url else Api.streamUrl(item.url)))
             .setTitle(item.title)
             .setDescription(item.chapterTitle ?: ("Part " + item.chapterN))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)

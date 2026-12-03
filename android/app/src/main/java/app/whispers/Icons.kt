@@ -71,5 +71,7 @@ object WIcons {
     val More by lazy { filled("more", "M5.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM18.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z") }
     val Clock by lazy { line("clock", "M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM12 8.2V12l3 2") }
     val Close by lazy { line("close", "M6 6l12 12M18 6 6 18") }
+    val Menu by lazy { line("menu", "M4.5 7h15M4.5 12h15M4.5 17h15") }
+    val Link by lazy { line("link", "M10 14.2a3.6 3.6 0 0 0 5.4.4l2.8-2.8a3.6 3.6 0 0 0-5.1-5.1l-1.6 1.6M14 9.8a3.6 3.6 0 0 0-5.4-.4l-2.8 2.8a3.6 3.6 0 0 0 5.1 5.1l1.6-1.6") }
     val Globe by lazy { line("globe", "M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM4.5 12h15M12 4.5c-4.8 4.8-4.8 10.2 0 15M12 4.5c4.8 4.8 4.8 10.2 0 15") }
 }
