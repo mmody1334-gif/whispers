@@ -180,7 +180,7 @@ export function cleanIaTitle(t = '') {
   let s = decodeEntities(t).replace(/_+/g, ' ').trim();
   s = s.replace(/\b(mp3|mp4|128kb|64kb|320kb|pdf)\b/gi, ' ');
   s = s.replace(/تحميل|برابط مباشر|بجودة صوت عالية|بصيغة|مجانا|مجاناً/g, ' ');
-  s = s.replace(/^\s*(الكتاب المسموع|كتاب مسموع|كتاب صوتي|كتاب صوتى|رواية صوتية|رواية مسموعة|قصة صوتية)\s+(ل\s+)?/, '');
+  s = s.replace(/^\s*(الكتاب المسموع|كتاب مسموع|كتاب صوتي|كتاب صوتى|رواية صوتية|رواية مسموعة|قصة صوتية)[\s\-\u2013\u2014:|:،,]+(ل\s+)?/, '');
   s = s.replace(/^\s*رواية\s+/, '');
   s = s.replace(/\s*[|\u060C,]\s*(كتاب مسموع|كامل|كاملة|مجلة الابتسامة|mp3).*$/, '');
   // strip leftover separators and lone conjunctions at the edges, repeat until stable
@@ -197,6 +197,32 @@ export function cleanIaTitle(t = '') {
   return s.length > 1 ? s : t.trim();
 }
 
+// IA "creator" is often the uploader, not the author: handles, brands, sites.
+export function cleanIaCreator(c) {
+  if (!c) return null;
+  let s = decodeEntities(String(c)).trim();
+  s = s.replace(/https?:\/\/\S+|www\.\S+|\S+\.(com|net|org|io|info)\b/gi, ' ');
+  s = s.replace(/\bup[_ ]by[-_ ]?\S*/gi, ' ');
+  s = s.replace(/\bMijoBooks?\b/gi, ' ');
+  s = s.replace(/^[-\u2013\u2014|:،,;\s]+|[-\u2013\u2014|:،,;\s]+$/g, '');
+  s = s.replace(/\s+/g, ' ').trim();
+  return s.length > 1 ? s : null;
+}
+
+// Chapter labels usually repeat the whole book title ("كتاب مسموع رواية X"). Drop the repeat;
+// return null when nothing meaningful remains so the app shows its localized "Chapter N".
+export function chapterTitle(raw, bookTitle) {
+  if (!raw) return null;
+  const norm = (x) => String(x).replace(/[-\u2013\u2014]/g, ' ').replace(/\s+/g, ' ').trim();
+  let s = cleanIaTitle(raw);
+  const nb = norm(bookTitle || '');
+  if (nb && norm(s).includes(nb)) s = norm(s).replace(nb, ' ');
+  s = s.replace(/[-\u2013\u2014|:：،,;]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s || norm(s) === nb) return null;
+  if (/^(الفصل|فصل|الجزء|جزء|الحلقة|حلقة|الأول|الثاني|الثالث|الرابع|الخامس|السادس|الأخير|كامل|كاملة|part|chapter|track|cd|audio)?\s*[\d\u0660-\u0669]*$/i.test(s)) return null;
+  return s;
+}
+
 // ---- Internet Archive ----
 // langFilter: only for curated rows; Arabic uploads rarely set language metadata,
 // so user search must NOT filter by language or it loses most Arabic novels
@@ -209,7 +235,7 @@ export async function iaSearch(q, { langFilter = false, max = 15 } = {}) {
     .map((x) => ({
       id: x.identifier,
       title: cleanIaTitle((Array.isArray(x.title) ? x.title[0] : x.title) || ''),
-      creator: Array.isArray(x.creator) ? x.creator[0] : x.creator || null,
+      creator: cleanIaCreator(Array.isArray(x.creator) ? x.creator[0] : x.creator || null),
       year: parseInt(x.year) || null,
       cover: null,
     }))
@@ -219,17 +245,18 @@ export async function iaSearch(q, { langFilter = false, max = 15 } = {}) {
 export async function iaBook(id) {
   const d = await fetchJson(`https://archive.org/metadata/${encodeURIComponent(id)}`, 12000);
   const md = d.metadata || {};
+  const first = (v) => (Array.isArray(v) ? v[0] : v) || null;
+  const bookTitle = cleanIaTitle(first(md.title) || id);
   const files = (d.files || []).filter((f) => /\.(mp3|m4a|ogg)$/i.test(f.name || '') && !/(^|\/)\.__/.test(f.name || ''));
   const chapters = files.slice(0, 250).map((f, i) => ({
     n: i + 1,
-    title: f.title || (f.name || '').replace(/\.(mp3|m4a|ogg)$/i, ''),
+    title: chapterTitle(f.title || (f.name || '').replace(/\.(mp3|m4a|ogg)$/i, ''), bookTitle),
     url: `https://archive.org/download/${id}/${String(f.name).split('/').map(encodeURIComponent).join('/')}`,
     secs: f.length ? Math.round(Number(f.length)) || null : null,
   }));
-  const first = (v) => (Array.isArray(v) ? v[0] : v) || null;
   return {
-    title: cleanIaTitle(first(md.title) || id),
-    author: first(md.creator),
+    title: bookTitle,
+    author: cleanIaCreator(first(md.creator)),
     description: stripTags(first(md.description) || '').slice(0, 600),
     cover: null,
     language: first(md.language),
