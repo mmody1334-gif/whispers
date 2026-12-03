@@ -182,7 +182,7 @@ def wait_net():
 def home_ready():
     """Tap through the 'could not reach the library' error state until home content
     (the search field) is on screen."""
-    for attempt in range(6):
+    for attempt in range(12):
         xml = ui_xml()
         if "Find any book" in xml or "دوّر على أي كتاب" in xml:
             return True
@@ -203,7 +203,6 @@ def main():
     sh("adb shell am force-stop com.google.android.apps.nexuslauncher")
     time.sleep(3)
 
-    wait_net()
     print("== launch: home ==", flush=True)
     sh(f"adb shell am start -n {PKG}/.MainActivity")
     time.sleep(18)  # live API home rows
@@ -295,7 +294,6 @@ def main():
     sh(f"adb shell am start -n {PKG}/.MainActivity")
     time.sleep(12)
     ensure_app()
-    wait_net()
     home_ready()
     # the app may still be in Arabic here (the switch-back above is best-effort): force English
     if not find_text("Find any book", retries=1):
@@ -312,7 +310,9 @@ def main():
         time.sleep(1)
         sh("adb shell input text aesop")
         time.sleep(7)
-        if tap_text("Aesop"):
+        sh("adb shell input keyevent 4")  # close keyboard so results are tappable
+        time.sleep(1)
+        if tap_text("Volume 1"):  # "Aesop's Fables, Volume 1" - the query text itself also matches "Aesop"
             time.sleep(9)
             # chapter 1's per-row download icon = second "Download" desc (first is the header download-all)
             if tap_desc("Download", ci=1):
