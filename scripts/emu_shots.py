@@ -517,8 +517,21 @@ def main():
     time.sleep(3)
     shot("22-after-cancel.png")
     print("  app pid after cancel:", sh("adb shell pidof app.whispers") or "NONE (crashed?)", flush=True)
-    sh("adb logcat -d -t 4000 > /sdcard/logcat.txt")
-    sh("adb pull /sdcard/logcat.txt shots/logcat.txt")
+
+    print("== arabic cancel repro ==", flush=True)
+    sh("curl -sL -o /tmp/adbkeyboard.apk https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk", timeout=120)
+    sh("adb install -r /tmp/adbkeyboard.apk", timeout=120)
+    sh("adb shell ime set com.android.adbkeyboard/.AdbIME")
+    tap_text("Find any book")
+    time.sleep(1)
+    sh("adb shell am broadcast -a ADB_INPUT_TEXT --es msg 'احمد خالد توفيق'")
+    time.sleep(7)
+    shot("23-search-arabic.png")
+    tap_text_eq("Cancel")
+    time.sleep(3)
+    shot("24-after-cancel-arabic.png")
+    print("  app pid after arabic cancel:", sh("adb shell pidof app.whispers") or "NONE (crashed?)", flush=True)
+    sh("adb logcat -d -t 6000 > shots/logcat.txt")
 
     print("== done ==", flush=True)
     return 0
