@@ -403,9 +403,22 @@ def main():
         if tap_text("Paste a link") or tap_text("الصق لينك"):
             time.sleep(2)
             if tap_class("android.widget.EditText"):
-                time.sleep(1)
-                sh("adb shell input text https://samplelib.com/lib/preview/mp3/sample-9s.mp3")
-                time.sleep(1)
+                time.sleep(3)  # let the keyboard fully open or the first chars are eaten
+                url = "https://samplelib.com/lib/preview/mp3/sample-9s.mp3"
+                for attempt in range(2):
+                    for i in range(0, len(url), 12):  # chunked: long single inputs drop chars
+                        sh("adb shell input text " + url[i:i + 12])
+                        time.sleep(0.6)
+                    time.sleep(1)
+                    xml = ui_xml()
+                    m = re.search(r'<node[^>]*class="android\.widget\.EditText"[^>]*text="([^"]*)"', xml) or re.search(r'<node[^>]*text="([^"]*)"[^>]*class="android\.widget\.EditText"', xml)
+                    typed = m.group(1) if m else ""
+                    print(f"  field contains: {typed}", flush=True)
+                    if typed == url:
+                        break
+                    print("  mistyped, clearing and retrying", flush=True)
+                    sh("adb shell 'for i in $(seq 60); do input keyevent 67; done'")
+                    time.sleep(1)
                 sh("adb shell input keyevent 4")  # close keyboard so the button is visible
                 time.sleep(1)
                 if tap_text("Bring the book"):
