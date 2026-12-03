@@ -78,6 +78,30 @@ def _find_text_once(substr):
     return None
 
 
+def tap_text_eq(text, retries=3):
+    """Tap the node whose text EQUALS text (substring matching taps subtitles first)."""
+    for attempt in range(retries):
+        xml = ui_xml()
+        for pat in (r'<node[^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+                    r'<node[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*?text="([^"]*)"'):
+            for m in re.finditer(pat, xml):
+                if 'text' in pat.split('bounds')[0]:
+                    t, x1, y1, x2, y2 = m.groups()
+                else:
+                    x1, y1, x2, y2, t = m.groups()
+                if t == text:
+                    x = (int(x1) + int(x2)) // 2
+                    y = (int(y1) + int(y2)) // 2
+                    print(f"  tap exact '{t}' at {x},{y}", flush=True)
+                    sh(f"adb shell input tap {x} {y}")
+                    return True
+        if attempt < retries - 1:
+            print(f"  retry {attempt + 1} for exact: {text}", flush=True)
+            time.sleep(5)
+    print("  !! exact text not found:", text, flush=True)
+    return False
+
+
 def tap_class(cls, ci=0, retries=3):
     """Tap the ci-th node of a class name (e.g. android.widget.EditText)."""
     for attempt in range(retries):
@@ -442,7 +466,7 @@ def main():
     if tap_text("Settings", retries=1) or tap_text("الإعدادات", retries=1):
         time.sleep(4)
         shot("16-settings-light.png")
-        if tap_text("Dark", retries=1) or tap_text("غامق", retries=1):
+        if tap_text_eq("Dark", retries=2) or tap_text_eq("غامق", retries=2):
             time.sleep(4)
             shot("17-settings-dark.png")
             if tap_text("Library", retries=1) or tap_text("المكتبة", retries=1):
@@ -460,7 +484,7 @@ def main():
             # back to light for the next run
             if tap_text("Settings", retries=1) or tap_text("الإعدادات", retries=1):
                 time.sleep(4)
-                tap_text("Light", retries=1) or tap_text("فاتح", retries=1)
+                tap_text_eq("Light", retries=2) or tap_text_eq("فاتح", retries=2)
                 time.sleep(3)
         else:
             print("  !! dark chip not found in settings", flush=True)
