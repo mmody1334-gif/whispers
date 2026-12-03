@@ -266,11 +266,25 @@ export async function iaBook(id) {
 
 // ---- Podcasts (iTunes lookup + RSS enclosures) ----
 export async function podSearch(q, { country = 'US', max = 10 } = {}) {
-  const d = await fetchJson(
-    `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=podcast&entity=podcast&country=${country}&limit=${max}`,
-    10000
-  );
-  return (d.results || [])
+  const target = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=podcast&entity=podcast&country=${country}&limit=${max}`;
+  let d = null;
+  try {
+    d = await fetchJson(target, 10000);
+  } catch {
+    d = null;
+  }
+  if (!d || !Array.isArray(d.results)) {
+    // Apple refuses some datacenter ranges (Cloudflare included): mirror through the jina reader
+    try {
+      const raw = await fetchText(`https://r.jina.ai/${target}`, 14000);
+      const start = raw.indexOf('{');
+      if (start >= 0) d = JSON.parse(raw.slice(start));
+    } catch {
+      d = null;
+    }
+  }
+  if (!d || !Array.isArray(d.results)) return [];
+  return d.results
     .filter((r) => r.feedUrl)
     .map((r) => ({
       id: r.feedUrl,

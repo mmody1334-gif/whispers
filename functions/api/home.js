@@ -52,7 +52,7 @@ export async function onRequestGet() {
   for (const r of arPodSets) {
     if (r.status !== 'fulfilled') continue;
     for (const p of r.value) {
-      if (podSeen.has(p.id)) continue;
+      if (podSeen.has(p.id) || arBlock.test(p.title || '')) continue;
       podSeen.add(p.id);
       arPods.push(p);
     }
