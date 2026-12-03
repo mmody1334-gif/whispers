@@ -175,8 +175,10 @@ export async function olSearch(q) {
 }
 
 // ---- Internet Archive ----
-export async function iaSearch(q, { arabic = false, max = 15 } = {}) {
-  const lang = arabic ? ' AND (language:ara OR language:Arabic)' : '';
+// langFilter: only for curated rows; Arabic uploads rarely set language metadata,
+// so user search must NOT filter by language or it loses most Arabic novels
+export async function iaSearch(q, { langFilter = false, max = 15 } = {}) {
+  const lang = langFilter ? ' AND (language:ara OR language:Arabic)' : '';
   const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(q + ' AND mediatype:audio' + lang)}` +
     `&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=year&fl[]=downloads&sort[]=downloads+desc&rows=${max}&output=json`;
   const d = await fetchJson(url, 12000);

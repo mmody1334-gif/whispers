@@ -16,7 +16,7 @@ export async function onRequestGet({ request }) {
     gaSearch(q),
     lvSearch(q),
     olSearch(q),
-    iaSearch(q, { arabic }),
+    iaSearch(q),
     podSearch(q, { country: arabic ? 'EG' : 'US' }),
   ]);
   const ga = gaR.status === 'fulfilled' ? gaR.value : [];
