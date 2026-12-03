@@ -15,7 +15,7 @@ android {
         targetSdk 34
         versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: '1') as int)
         versionName "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: '0'}"
-        buildConfigField "String", "API_BASE", "\"${System.getenv("WHISPERS_API_BASE") ?: 'https://whispers.pages.dev'}\""
+        buildConfigField "String", "API_BASE", "\"${System.getenv("WHISPERS_API_BASE") ?: 'https://whispers-dku.pages.dev'}\""
     }
     signingConfigs {
         release {
