@@ -17,7 +17,8 @@ export async function onRequestGet() {
   const rows = [];
 
   // Arabic novels first (the owner's top priority): Internet Archive Arabic audio
-  const arR = await iaSearch('\u0631\u0648\u0627\u064A\u0629 \u0635\u0648\u062A\u064A\u0629', { arabic: true, max: 12 }).catch(() => []);
+// novels/books, excluding Quran recitations (رواية also names a recitation recension there)
+  const arR = await iaSearch('(title:\u0631\u0648\u0627\u064A\u0629 OR title:\u0643\u062A\u0627\u0628 \u0645\u0633\u0645\u0648\u0639) AND NOT title:(\u0645\u0635\u062D\u0641 OR \u0642\u0631\u0622\u0646 OR \u0648\u0631\u0634 OR \u062D\u0641\u0635 OR \u0633\u0648\u0631\u0629)', { arabic: true, max: 12 }).catch(() => []);
   if (arR.length) {
     rows.push({
       key: 'arabic-novels',

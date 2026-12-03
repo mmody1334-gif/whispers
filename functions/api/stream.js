@@ -8,10 +8,6 @@ const ALLOWED = [
   /(^|\.)librivox\.org$/i,
   /(^|\.)covers\.openlibrary\.org$/i,
   /(^|\.)openlibrary\.org$/i,
-  // YouTube audio + thumbnails
-  /(^|\.)googlevideo\.com$/i,
-  /(^|\.)ytimg\.com$/i,
-  /(^|\.)ggpht\.com$/i,
   // major podcast CDNs (RSS enclosures)
   /(^|\.)anchor\.fm$/i,
   /(^|\.)megaphone\.fm$/i,
@@ -38,6 +34,13 @@ const ALLOWED = [
   /(^|\.)rss\.com$/i,
   /(^|\.)castbox\.fm$/i,
   /(^|\.)redcircle\.com$/i,
+  /(^|\.)castos\.com$/i,
+  /(^|\.)podeo\.co$/i,
+  /(^|\.)podomatic\.com$/i,
+  /(^|\.)mp3quran\.net$/i,
+  /(^|\.)podcorn\.com$/i,
+  /(^|\.)chrt\.fm$/i,
+  /(^|\.)chtbl\.com$/i,
 ];
 
 export async function onRequestOptions() {

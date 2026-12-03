@@ -25,8 +25,6 @@ object WColors {
     val GoldInk = Color(0xFF96700F)
     val BlueSoft = Color(0xFFE2E9EC)
     val BlueInk = Color(0xFF4A6A78)
-    val RedSoft = Color(0xFFF5E2DE)
-    val RedInk = Color(0xFF9C3D32)
     val OnTerra = Color(0xFFFFF6EC)
     // cover gradients (start, end) pairs
     val coverGradients = listOf(

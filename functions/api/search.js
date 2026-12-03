@@ -1,6 +1,6 @@
 // GET /api/search?q=...
 // Unified search: GoldenAudiobooks (audio) + LibriVox (audio) + Open Library (metadata/covers).
-import { json, err, norm, gaSearch, splitGaTitle, lvSearch, olSearch, iaSearch, ytSearch, podSearch } from './_shared.js';
+import { json, err, norm, gaSearch, splitGaTitle, lvSearch, olSearch, iaSearch, podSearch } from './_shared.js';
 
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Range, Content-Type' } });
@@ -12,19 +12,17 @@ export async function onRequestGet({ request }) {
   if (q.length < 2) return err('query too short', 400);
 
   const arabic = /[\u0600-\u06FF]/.test(q);
-  const [gaR, lvR, olR, iaR, ytR, podR] = await Promise.allSettled([
+  const [gaR, lvR, olR, iaR, podR] = await Promise.allSettled([
     gaSearch(q),
     lvSearch(q),
     olSearch(q),
     iaSearch(q, { arabic }),
-    ytSearch(q),
     podSearch(q, { country: arabic ? 'EG' : 'US' }),
   ]);
   const ga = gaR.status === 'fulfilled' ? gaR.value : [];
   const lv = lvR.status === 'fulfilled' ? lvR.value : [];
   const ol = olR.status === 'fulfilled' ? olR.value : [];
   const ia = iaR.status === 'fulfilled' ? iaR.value : [];
-  const yt = ytR.status === 'fulfilled' ? ytR.value : [];
   const pod = podR.status === 'fulfilled' ? podR.value : [];
 
   const byKey = new Map();
@@ -66,12 +64,6 @@ export async function onRequestGet({ request }) {
     e.sources.push({ src: 'ia', id: b.id, cover: b.cover });
   }
 
-  for (const v of yt) {
-    const e = entry(v.title, v.author);
-    e.cover = e.cover || v.cover;
-    e.sources.push({ src: 'yt', id: v.id, cover: v.cover, totalSecs: v.secs });
-  }
-
   for (const p of pod) {
     const e = entry(p.title, p.author);
     e.cover = e.cover || p.cover;
@@ -108,7 +100,7 @@ export async function onRequestGet({ request }) {
   return json({
     query: q,
     count: results.length,
-    providers: { goldenaudiobooks: ga.length, librivox: lv.length, openlibrary: ol.length, archive: ia.length, youtube: yt.length, podcasts: pod.length },
+    providers: { goldenaudiobooks: ga.length, librivox: lv.length, openlibrary: ol.length, archive: ia.length, podcasts: pod.length },
     results,
   });
 }
