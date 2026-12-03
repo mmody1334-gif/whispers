@@ -259,6 +259,15 @@ def main():
     sh(f"adb shell am start -n {PKG}/.MainActivity")
     time.sleep(12)
     ensure_app()
+    # the app may still be in Arabic here (the switch-back above is best-effort): force English
+    if not find_text("Find any book", retries=1):
+        print("  app not in English, switching via settings", flush=True)
+        if tap_text("الإعدادات", retries=1):
+            time.sleep(4)
+            tap_text("English", retries=1)
+            time.sleep(3)
+            tap_text("الرئيسية", retries=1)
+            time.sleep(6)
     if tap_text("Find any book"):
         time.sleep(1)
         sh("adb shell input text aesop")
