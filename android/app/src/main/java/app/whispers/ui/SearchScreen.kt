@@ -154,9 +154,12 @@ fun SearchScreen(onOpenBook: (BookSummary, AudioSource) -> Unit) {
                     Text(t("no_results"), size = 14, color = WColors.Muted, align = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-                // metadata-only matches (no playable source) must not leave empty slots
-                items(results!!.filter { it.sources.isNotEmpty() }) { b ->
+            else -> {
+                // Read results ONCE into a stable list: the items lambda runs deferred,
+                // and a Cancel between composition and lazy layout must not hit `results!!`.
+                val list = remember(results) { results.orEmpty().filter { it.sources.isNotEmpty() } }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+                items(list) { b ->
                     val src = b.sources.first()
                     Row(
                         Modifier
@@ -185,6 +188,7 @@ fun SearchScreen(onOpenBook: (BookSummary, AudioSource) -> Unit) {
                             contentAlignment = Alignment.Center,
                         ) { WIcon(WIcons.Play, null, tint = WColors.TerraDeep, size = 14.dp) }
                     }
+                }
                 }
             }
         }
