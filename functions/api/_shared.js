@@ -180,11 +180,21 @@ export function cleanIaTitle(t = '') {
   let s = decodeEntities(t).replace(/_+/g, ' ').trim();
   s = s.replace(/\b(mp3|mp4|128kb|64kb|320kb|pdf)\b/gi, ' ');
   s = s.replace(/تحميل|برابط مباشر|بجودة صوت عالية|بصيغة|مجانا|مجاناً/g, ' ');
-  s = s.replace(/^\s*(الكتاب المسموع|كتاب مسموع|كتاب صوتي|كتاب صوتى|رواية صوتية|رواية مسموعة|قصة صوتية)\s*[:：\-|\u0640]?\s*/, '');
+  s = s.replace(/^\s*(الكتاب المسموع|كتاب مسموع|كتاب صوتي|كتاب صوتى|رواية صوتية|رواية مسموعة|قصة صوتية)\s+(ل\s+)?/, '');
   s = s.replace(/^\s*رواية\s+/, '');
   s = s.replace(/\s*[|\u060C,]\s*(كتاب مسموع|كامل|كاملة|مجلة الابتسامة|mp3).*$/, '');
-  s = s.replace(/\s*[-\u2013\u2014|:：]+\s*$/, '').replace(/\s+/g, ' ').trim();
-  return s || t.trim();
+  // strip leftover separators and lone conjunctions at the edges, repeat until stable
+  for (let i = 0; i < 3; i++) {
+    const before = s;
+    s = s
+      .replace(/^[-\u2013\u2014|:：،,;\s]+/, '')
+      .replace(/[-\u2013\u2014|:：،,;\s]+(و\s*)?$/, '')
+      .replace(/^(و|ل|في)\s+/, '')
+      .trim();
+    if (s === before) break;
+  }
+  s = s.replace(/\s+/g, ' ').trim();
+  return s.length > 1 ? s : t.trim();
 }
 
 // ---- Internet Archive ----
