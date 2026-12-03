@@ -18,7 +18,7 @@ export async function onRequestGet() {
 
   // Arabic novels first (the owner's top priority): Internet Archive Arabic audio
 // novels/books, excluding Quran recitations (رواية also names a recitation recension there)
-  const arR = await iaSearch('(title:\u0631\u0648\u0627\u064A\u0629 OR title:\u0643\u062A\u0627\u0628 \u0645\u0633\u0645\u0648\u0639) AND NOT title:(\u0645\u0635\u062D\u0641 OR \u0642\u0631\u0622\u0646 OR \u0648\u0631\u0634 OR \u062D\u0641\u0635 OR \u0633\u0648\u0631\u0629)', { arabic: true, max: 12 }).catch(() => []);
+  const arR = await iaSearch('(title:\u0631\u0648\u0627\u064A\u0629 OR title:\u0643\u062A\u0627\u0628 \u0645\u0633\u0645\u0648\u0639) AND NOT title:(\u0645\u0635\u062D\u0641 OR \u0642\u0631\u0622\u0646 OR \u0648\u0631\u0634 OR \u062D\u0641\u0635 OR \u0633\u0648\u0631\u0629\u0020\u004F\u0052\u0020\u0627\u0644\u0628\u062E\u0627\u0631\u064A\u0020\u004F\u0052\u0020\u0645\u0633\u0644\u0645\u0020\u004F\u0052\u0020\u0631\u0642\u064A\u0629\u0020\u004F\u0052\u0020\u0623\u0630\u0643\u0627\u0631)', { langFilter: true, max: 12 }).catch(() => []);
   if (arR.length) {
     rows.push({
       key: 'arabic-novels',
