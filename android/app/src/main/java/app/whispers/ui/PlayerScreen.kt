@@ -37,7 +37,7 @@ fun PlayerScreen(ui: PlayerUi, onCollapse: () -> Unit) {
         Spacer(Modifier.height(18.dp))
 
         CoverImage(
-            ui.cover, ui.bookTitle ?: "", ui.author, ui.bookKey.hashCode().ushr(1) % WColors.coverGradients.size,
+            ui.cover, ui.bookTitle ?: "", ui.author, if (ui.gradIndex >= 0) ui.gradIndex else (ui.bookKey ?: "").hashCode().ushr(1) % WColors.coverGradients.size,
             Modifier.size(240.dp).shadow(26.dp, RoundedCornerShape(30.dp)), big = true,
         )
         Spacer(Modifier.height(20.dp))

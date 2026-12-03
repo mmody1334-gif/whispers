@@ -22,6 +22,7 @@ data class PlayerUi(
     val connected: Boolean = false,
     val isPlaying: Boolean = false,
     val bookKey: String? = null,
+    val gradIndex: Int = -1,
     val bookTitle: String? = null,
     val author: String? = null,
     val cover: String? = null,
@@ -83,6 +84,7 @@ object PlayerManager {
             connected = true,
             isPlaying = c.isPlaying,
             bookKey = md.extras?.getString("bookKey"),
+            gradIndex = md.extras?.getInt("gradIndex", -1) ?: -1,
             bookTitle = md.albumTitle?.toString() ?: md.title?.toString(),
             author = md.artist?.toString(),
             cover = md.artworkUri?.toString()?.let { raw -> raw.substringAfter("?u=").let { enc -> try { java.net.URLDecoder.decode(enc, "UTF-8") } catch (e: Exception) { raw } } },
@@ -107,7 +109,7 @@ object PlayerManager {
         val id = u.bookKey.substringAfter(":", "")
         prefs?.saveProgress(
             Prefs.Progress(
-                bookKey = key, title = u.bookTitle ?: "", author = u.author, cover = u.cover,
+                bookKey = key, gradIndex = u.gradIndex, title = u.bookTitle ?: "", author = u.author, cover = u.cover,
                 src = src, srcId = id,
                 chapterIndex = u.chapterIndex, chapterCount = u.chapterCount,
                 positionMs = u.positionMs, chapterSecs = u.durationMs / 1000,
@@ -117,7 +119,7 @@ object PlayerManager {
     }
 
     /** Start (or resume) a book. `startIndex`/`startMs` resume from a saved point. */
-    fun playBook(details: BookDetails, startIndex: Int = 0, startMs: Long = 0) {
+    fun playBook(details: BookDetails, startIndex: Int = 0, startMs: Long = 0, gradIndex: Int = -1) {
         val c = controller ?: return
         val artwork = Api.imgUrl(details.cover)?.let { android.net.Uri.parse(it) }
         val items = details.chapters.mapIndexed { idx, ch ->
@@ -127,7 +129,7 @@ object PlayerManager {
                 .setTitle(label)
                 .setAlbumTitle(details.title)
                 .setArtist(details.author ?: "")
-                .setExtras(android.os.Bundle().apply { putString("bookKey", details.source.key) })
+                .setExtras(android.os.Bundle().apply { putString("bookKey", details.source.key); putInt("gradIndex", gradIndex) })
             if (artwork != null) mdb.setArtworkUri(artwork)
             MediaItem.Builder()
                 .setMediaId(details.source.key + "#" + (ch.n ?: idx))

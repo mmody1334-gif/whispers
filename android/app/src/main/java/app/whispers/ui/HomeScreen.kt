@@ -97,7 +97,7 @@ fun HomeScreen(
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CoverImage(last.cover, last.title, last.author, last.bookKey.hashCode().ushr(1) % WColors.coverGradients.size, Modifier.size(width = 60.dp, height = 84.dp))
+                CoverImage(last.cover, last.title, last.author, if (last.gradIndex >= 0) last.gradIndex else last.bookKey.hashCode().ushr(1) % WColors.coverGradients.size, Modifier.size(width = 60.dp, height = 84.dp))
                 Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
                     Text(last.title, size = 15, weight = FontWeight.ExtraBold, maxLines = 1)

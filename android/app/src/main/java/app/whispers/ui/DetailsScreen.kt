@@ -21,7 +21,7 @@ fun DetailsScreen(
     source: AudioSource,
     prefs: Prefs,
     onBack: () -> Unit,
-    onPlayAll: (BookDetails, Int, Long) -> Unit,
+    onPlayAll: (BookDetails, Int, Long, Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var details by remember { mutableStateOf<BookDetails?>(null) }
@@ -94,7 +94,7 @@ fun DetailsScreen(
                             .weight(1f)
                             .clip(RoundedCornerShape(18.dp))
                             .background(WColors.Terra)
-                            .clickable { onPlayAll(d, resume?.chapterIndex ?: 0, resume?.positionMs ?: 0) }
+                            .clickable { onPlayAll(d, resume?.chapterIndex ?: 0, resume?.positionMs ?: 0, summary.gradIndex) }
                             .padding(vertical = 13.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
@@ -129,7 +129,7 @@ fun DetailsScreen(
                                     .background(Brush.horizontalGradient(listOf(WColors.TerraSoft, WColors.TerraSoft.copy(alpha = 0f))))
                                 else Modifier
                             )
-                            .clickable { onPlayAll(d, i, 0) }
+                            .clickable { onPlayAll(d, i, 0, summary.gradIndex) }
                             .padding(horizontal = 6.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
                                     source = s.source,
                                     prefs = prefs,
                                     onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                                    onPlayAll = { d, i, ms -> PlayerManager.playBook(d, i, ms) },
+                                    onPlayAll = { d, i, ms, gi -> PlayerManager.playBook(d, i, ms, gi) },
                                 )
                             }
                         }

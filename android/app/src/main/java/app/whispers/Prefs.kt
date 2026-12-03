@@ -23,7 +23,7 @@ class Prefs(context: Context) {
 
     // ---- progress: one in-progress book + per-book resume points ----
     data class Progress(
-        val bookKey: String, val title: String, val author: String?, val cover: String?,
+        val bookKey: String, val gradIndex: Int = -1, val title: String, val author: String?, val cover: String?,
         val src: String, val srcId: String,
         val chapterIndex: Int, val chapterCount: Int, val positionMs: Long, val chapterSecs: Long?,
         val updatedAt: Long,
@@ -34,7 +34,7 @@ class Prefs(context: Context) {
 
     fun saveProgress(p: Progress) {
         val o = JSONObject()
-            .put("bookKey", p.bookKey).put("title", p.title).put("author", p.author)
+            .put("bookKey", p.bookKey).put("gradIndex", p.gradIndex).put("title", p.title).put("author", p.author)
             .put("cover", p.cover).put("src", p.src).put("srcId", p.srcId)
             .put("chapterIndex", p.chapterIndex).put("chapterCount", p.chapterCount)
             .put("positionMs", p.positionMs).put("chapterSecs", p.chapterSecs)
@@ -54,7 +54,7 @@ class Prefs(context: Context) {
         runCatching {
             val o = JSONObject(it)
             Progress(
-                o.getString("bookKey"), o.getString("title"), o.optString("author").ifBlank { null },
+                o.getString("bookKey"), o.optInt("gradIndex", -1), o.getString("title"), o.optString("author").ifBlank { null },
                 o.optString("cover").ifBlank { null }, o.getString("src"), o.getString("srcId"),
                 o.getInt("chapterIndex"), o.getInt("chapterCount"), o.getLong("positionMs"),
                 if (o.isNull("chapterSecs")) null else o.getLong("chapterSecs"),
