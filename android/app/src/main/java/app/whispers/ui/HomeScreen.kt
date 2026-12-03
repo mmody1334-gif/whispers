@@ -124,7 +124,11 @@ fun HomeScreen(
         }
 
         // mood chips
-        Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.padding(top = 12.dp).padding(horizontal = (-18).dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Spacer(Modifier.width(10.dp))
             WChip(if (lang == "ar") "قبل النوم" else "Before sleep", WIcons.Moon, active = true) { onOpenSearch() }
             WChip(if (lang == "ar") "هادي" else "Calm", WIcons.Leaf) { onOpenSearch() }
             WChip(if (lang == "ar") "غموض" else "Mystery", WIcons.Mystery) { onOpenSearch() }
@@ -135,6 +139,7 @@ fun HomeScreen(
                     b.sources.firstOrNull()?.let { onOpenBook(b, it) }
                 }
             }
+            Spacer(Modifier.width(10.dp))
         }
 
         // whisper of the day hero (first bestseller item)
@@ -153,7 +158,13 @@ fun HomeScreen(
                     CoverImage(hero.cover, hero.title, hero.author, hero.gradIndex, Modifier.size(width = 62.dp, height = 88.dp).rotate(-7f))
                     CoverImage(hero.cover, hero.title, hero.author, (hero.gradIndex + 2) % WColors.coverGradients.size, Modifier.size(width = 62.dp, height = 88.dp).rotate(6f).offset(x = (-18).dp, y = 5.dp))
                 }
-                Column(Modifier.align(Alignment.BottomEnd).padding(18.dp), horizontalAlignment = Alignment.End) {
+                Column(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .fillMaxWidth()
+                        .padding(start = 128.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.End,
+                ) {
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(99.dp))
@@ -166,7 +177,7 @@ fun HomeScreen(
                     Text(hero.title, size = 19, weight = FontWeight.Bold, display = true, color = WColors.OnTerra, maxLines = 2)
                     Text(
                         listOfNotNull(hero.author).joinToString(" • "),
-                        size = 11, color = WColors.OnTerra.copy(alpha = 0.85f), weight = FontWeight.Medium,
+                        size = 11, color = WColors.OnTerra.copy(alpha = 0.85f), weight = FontWeight.Medium, maxLines = 1,
                     )
                 }
             }
