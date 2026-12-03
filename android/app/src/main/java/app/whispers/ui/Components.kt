@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ripple.rememberRipple
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,16 +57,11 @@ fun CoverImage(cover: String?, title: String, author: String?, gradIndex: Int, m
                     .align(Alignment.BottomStart)
                     .padding(10.dp)
             ) {
-                Text(
-                    title, color = Color(0xFFFFF6EA),
-                    fontFamily = DisplayFont, fontWeight = FontWeight.Bold,
-                    fontSize = if (big) 17.sp else 12.sp, lineHeight = if (big) 22.sp else 16.sp,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis,
-                )
-                if (!author.isNullOrBlank()) Text(
-                    author, color = Color(0xE6FFF6EA), fontSize = if (big) 11.sp else 9.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium,
-                )
+                Text(title, color = Color(0xFFFFF6EA), size = if (big) 17 else 12,
+                    weight = FontWeight.Bold, display = true, maxLines = 3,
+                    lineHeight = if (big) 22 else 16)
+                if (!author.isNullOrBlank()) Text(author, color = Color(0xE6FFF6EA),
+                    size = if (big) 11 else 9, maxLines = 1, weight = FontWeight.Medium)
             }
         }
     }
