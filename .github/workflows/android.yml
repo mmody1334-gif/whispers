@@ -1,0 +1,62 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      # Stable signing key from repo secrets so updates install over the old app.
+      # Without the secrets the APK is signed with a throwaway debug key.
+      - name: Restore signing key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/whispers.jks"
+            echo "WHISPERS_KEYSTORE=$RUNNER_TEMP/whispers.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_B64 not set — using a debug signing key"
+          fi
+
+      - name: Build release APK
+        env:
+          WHISPERS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          WHISPERS_API_BASE: ${{ vars.WHISPERS_API_BASE }}
+        run: gradle -p android assembleRelease --no-daemon
+
+      - name: Collect APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk whispers.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whispers-apk
+          path: whispers.apk
+
+      - name: Publish release (latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-v1.${{ github.run_number }}"
+          gh release create "$TAG" whispers.apk \
+            --title "whispers 1.0.${{ github.run_number }}" \
+            --notes "Download whispers.apk and install it." \
+            --latest

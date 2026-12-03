@@ -1,0 +1,106 @@
+package app.whispers
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** SharedPreferences-backed state: language, listening progress, saved books. */
+class Prefs(context: Context) {
+    private val sp: SharedPreferences = context.getSharedPreferences("whispers", Context.MODE_PRIVATE)
+
+    // ---- language: "en" | "ar" | null (follow system) ----
+    var lang: String?
+        get() = sp.getString("lang", null)
+        set(v) = sp.edit().putString("lang", v).apply()
+
+    fun effectiveLang(): String {
+        val stored = lang
+        if (stored == "ar" || stored == "en") return stored
+        val sys = java.util.Locale.getDefault().language
+        return if (sys.startsWith("ar")) "ar" else "en"
+    }
+
+    // ---- progress: one in-progress book + per-book resume points ----
+    data class Progress(
+        val bookKey: String, val title: String, val author: String?, val cover: String?,
+        val src: String, val srcId: String,
+        val chapterIndex: Int, val chapterCount: Int, val positionMs: Long, val chapterSecs: Long?,
+        val updatedAt: Long,
+    ) {
+        val fraction: Float
+            get() = chapterSecs?.takeIf { it > 0 }?.let { (positionMs / 1000f / it).coerceIn(0f, 1f) } ?: 0f
+    }
+
+    fun saveProgress(p: Progress) {
+        val o = JSONObject()
+            .put("bookKey", p.bookKey).put("title", p.title).put("author", p.author)
+            .put("cover", p.cover).put("src", p.src).put("srcId", p.srcId)
+            .put("chapterIndex", p.chapterIndex).put("chapterCount", p.chapterCount)
+            .put("positionMs", p.positionMs).put("chapterSecs", p.chapterSecs)
+            .put("updatedAt", p.updatedAt)
+        sp.edit().putString("progress_" + p.bookKey, o.toString()).apply()
+        sp.edit().putString("last_book", p.bookKey).apply()
+    }
+
+    fun progressFor(bookKey: String): Progress? = readProgress(sp.getString("progress_" + bookKey, null))
+
+    fun lastProgress(): Progress? {
+        val k = sp.getString("last_book", null) ?: return null
+        return progressFor(k)
+    }
+
+    private fun readProgress(s: String?): Progress? = s?.let {
+        runCatching {
+            val o = JSONObject(it)
+            Progress(
+                o.getString("bookKey"), o.getString("title"), o.optString("author").ifBlank { null },
+                o.optString("cover").ifBlank { null }, o.getString("src"), o.getString("srcId"),
+                o.getInt("chapterIndex"), o.getInt("chapterCount"), o.getLong("positionMs"),
+                if (o.isNull("chapterSecs")) null else o.getLong("chapterSecs"),
+                o.getLong("updatedAt"),
+            )
+        }.getOrNull()
+    }
+
+    // ---- saved books (library) ----
+    fun saved(): List<BookSummary> {
+        val s = sp.getString("saved_books", "[]") ?: "[]"
+        return runCatching {
+            val a = JSONArray(s)
+            (0 until a.length()).mapNotNull { i ->
+                val o = a.optJSONObject(i) ?: return@mapNotNull null
+                BookSummary(
+                    key = o.getString("key"), title = o.getString("title"),
+                    author = o.optString("author").ifBlank { null },
+                    cover = o.optString("cover").ifBlank { null },
+                    language = o.optString("language").ifBlank { null },
+                    year = null,
+                    sources = listOf(AudioSource(o.getString("src"), o.getString("srcId"), o.optString("cover").ifBlank { null })),
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun isSaved(bookKey: String): Boolean = saved().any { it.key == bookKey }
+
+    fun toggleSaved(b: BookSummary, src: AudioSource): Boolean {
+        val list = saved().toMutableList()
+        val idx = list.indexOfFirst { it.key == b.key }
+        val nowSaved: Boolean
+        if (idx >= 0) {
+            list.removeAt(idx); nowSaved = false
+        } else {
+            list.add(0, b.copy(sources = listOf(src))); nowSaved = true
+        }
+        val a = JSONArray()
+        list.forEach { item ->
+            val s = item.sources.first()
+            a.put(JSONObject().put("key", item.key).put("title", item.title)
+                .put("author", item.author).put("cover", item.cover)
+                .put("language", item.language).put("src", s.src).put("srcId", s.id))
+        }
+        sp.edit().putString("saved_books", a.toString()).apply()
+        return nowSaved
+    }
+}

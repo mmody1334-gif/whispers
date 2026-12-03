@@ -1,0 +1,9 @@
+*.jks
+*.b64
+keystore/.pass
+local.properties
+build/
+.gradle/
+*.iml
+.idea/
+functions/node_modules/

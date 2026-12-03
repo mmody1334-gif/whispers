@@ -1,0 +1,118 @@
+package app.whispers
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.app.ActivityCompat
+import app.whispers.ui.*
+
+sealed class Screen {
+    object Home : Screen()
+    object Search : Screen()
+    object Library : Screen()
+    object Settings : Screen()
+    data class Details(val summary: BookSummary, val source: AudioSource) : Screen()
+}
+
+class MainActivity : ComponentActivity() {
+    private lateinit var prefs: Prefs
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        PlayerManager.init(this)
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
+        }
+
+        val openPlayer = intent?.getBooleanExtra("open_player", false) == true
+
+        setContent {
+            var lang by remember { mutableStateOf(prefs.effectiveLang()) }
+            val backStack = remember { mutableStateListOf<Screen>(Screen.Home) }
+            val playerUi by PlayerManager.ui.collectAsState()
+            val expanded by PlayerManager.expanded
+
+            LaunchedEffect(openPlayer) { if (openPlayer) PlayerManager.expanded.value = true }
+
+            CompositionLocalProvider(
+                LocalLang provides lang,
+                LocalLayoutDirection provides if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
+            ) {
+                Box(Modifier.fillMaxSize().background(WColors.Paper)) {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) {
+                            when (val s = backStack.last()) {
+                                is Screen.Home -> HomeScreen(
+                                    prefs = prefs,
+                                    onOpenSearch = { backStack.add(Screen.Search) },
+                                    onOpenBook = { b, src -> backStack.add(Screen.Details(b, src)) },
+                                    onResume = { p ->
+                                        backStack.add(
+                                            Screen.Details(
+                                                BookSummary(p.bookKey, p.title, p.author, p.cover, null, null, listOf(AudioSource(p.src, p.srcId, p.cover))),
+                                                AudioSource(p.src, p.srcId, p.cover),
+                                            )
+                                        )
+                                    },
+                                )
+                                is Screen.Search -> SearchScreen(onOpenBook = { b, src -> backStack.add(Screen.Details(b, src)) })
+                                is Screen.Library -> LibraryScreen(prefs = prefs, onOpenBook = { b, src -> backStack.add(Screen.Details(b, src)) })
+                                is Screen.Settings -> SettingsScreen(prefs = prefs, lang = lang, onLang = { lang = it })
+                                is Screen.Details -> DetailsScreen(
+                                    summary = s.summary,
+                                    source = s.source,
+                                    prefs = prefs,
+                                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                                    onPlayAll = { d, i, ms -> PlayerManager.playBook(d, i, ms) },
+                                )
+                            }
+                        }
+                        MiniPlayer(playerUi) { PlayerManager.expanded.value = true }
+                        BottomNavBar(current = when (backStack.last()) {
+                            is Screen.Home -> "home"
+                            is Screen.Search -> "search"
+                            is Screen.Library -> "library"
+                            is Screen.Settings -> "settings"
+                            is Screen.Details -> "search"
+                        }) { tab ->
+                            backStack.clear()
+                            backStack.add(
+                                when (tab) {
+                                    "search" -> Screen.Search
+                                    "library" -> Screen.Library
+                                    "settings" -> Screen.Settings
+                                    else -> Screen.Home
+                                }
+                            )
+                        }
+                    }
+
+                    // full-screen player overlay
+                    AnimatedVisibility(
+                        visible = expanded && playerUi.bookTitle != null,
+                        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                    ) {
+                        Box(Modifier.fillMaxSize().background(WColors.Paper)) {
+                            PlayerScreen(playerUi) { PlayerManager.expanded.value = false }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

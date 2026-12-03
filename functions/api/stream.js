@@ -1,0 +1,52 @@
+// GET /api/stream?u=<encoded-audio-or-image-url>
+// Whitelisted proxy: forwards Range headers for seeking; blocks open-proxy abuse.
+
+const ALLOWED = [
+  /(^|\.)ipaudio\.club$/i,
+  /(^|\.)goldenaudiobooks\.com$/i,
+  /(^|\.)archive\.org$/i,
+  /(^|\.)librivox\.org$/i,
+  /(^|\.)covers\.openlibrary\.org$/i,
+  /(^|\.)openlibrary\.org$/i,
+];
+
+export async function onRequestOptions() {
+  return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Range, Content-Type', 'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges, Content-Type' } });
+}
+
+export async function onRequestGet({ request }) {
+  const u = new URL(request.url).searchParams.get('u');
+  if (!u) return new Response(JSON.stringify({ error: 'missing u' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+  let target;
+  try {
+    target = new URL(u);
+  } catch {
+    return new Response(JSON.stringify({ error: 'bad url' }), { status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+  }
+  if (target.protocol !== 'https:' || !ALLOWED.some((re) => re.test(target.hostname))) {
+    return new Response(JSON.stringify({ error: 'host not allowed' }), { status: 403, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+  }
+
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+  };
+  const range = request.headers.get('Range');
+  if (range) headers.Range = range;
+
+  let upstream;
+  try {
+    upstream = await fetch(target.toString(), { headers, redirect: 'follow', signal: AbortSignal.timeout(20000) });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: 'upstream failed' }), { status: 502, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+  }
+
+  const out = new Headers();
+  for (const h of ['Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified']) {
+    const v = upstream.headers.get(h);
+    if (v) out.set(h, v);
+  }
+  out.set('Access-Control-Allow-Origin', '*');
+  out.set('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges, Content-Type');
+  out.set('Cache-Control', 'public, max-age=86400');
+  return new Response(upstream.body, { status: upstream.status, headers: out });
+}

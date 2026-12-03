@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">whispers</string>
+    <color name="paper">#F7EFE1</color>
+    <color name="terra">#C96F4A</color>
+</resources>
