@@ -56,6 +56,20 @@ def _dump_xml():
     return sh("adb pull /sdcard/ui.xml /tmp/ui.xml && cat /tmp/ui.xml", timeout=60)
 
 
+def tap_field():
+    """Tap the center of the first EditText node (robust vs hint-text lookups)."""
+    xml = ui_xml()
+    m = re.search(r'class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+    if not m:
+        print("  !! no EditText node found", flush=True)
+        return False
+    x = (int(m.group(1)) + int(m.group(3))) // 2
+    y = (int(m.group(2)) + int(m.group(4))) // 2
+    print(f"  tap EditText at {x},{y}", flush=True)
+    sh(f"adb shell input tap {x} {y}")
+    return True
+
+
 def find_text(substr, retries=3):
     for attempt in range(retries):
         r = _find_text_once(substr)
@@ -511,16 +525,22 @@ def main():
     time.sleep(2)
     sh("curl -sL -o /tmp/adbkeyboard.apk https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk", timeout=120)
     sh("adb install -r /tmp/adbkeyboard.apk", timeout=120)
+    sh("adb shell ime enable com.android.adbkeyboard/.AdbIME")
     sh("adb shell ime set com.android.adbkeyboard/.AdbIME")
-    tap_text("Find any book")
+    time.sleep(1)
+    print("  default ime:", sh("adb shell settings get secure default_input_method"), flush=True)
+    tap_field()
     time.sleep(1)
     sh("adb shell am broadcast -a ADB_INPUT_TEXT --es msg 'احمد خالد توفيق'")
-    time.sleep(7)
+    time.sleep(8)
+    xml_now = ui_xml()
+    print("  arabic text present in ui:", ("احمد" in xml_now), flush=True)
     shot("23-search-arabic.png")
     tap_text_eq("Cancel")
     time.sleep(3)
     shot("24-after-cancel-arabic.png")
     print("  app pid after arabic cancel:", sh("adb shell pidof app.whispers") or "NONE (crashed?)", flush=True)
+    sh("adb logcat -d -t 6000 > shots/logcat.txt")
 
     print("== cancel crash repro ==", flush=True)
     go_home()
