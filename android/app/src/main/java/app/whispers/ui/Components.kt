@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.whispers.*
+import app.whispers.R
 import coil.compose.AsyncImage
 
 @Composable

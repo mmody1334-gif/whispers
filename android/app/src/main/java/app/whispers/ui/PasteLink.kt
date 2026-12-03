@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import app.whispers.*
+import app.whispers.R
 import kotlinx.coroutines.launch
 
 /** Side-menu content: the "paste a link" entry plus quick jumps. */

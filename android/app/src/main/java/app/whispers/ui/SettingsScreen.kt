@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.whispers.*
+import app.whispers.R
 
 @Composable
 fun SettingsScreen(prefs: Prefs, lang: String, onLang: (String) -> Unit, themeMode: String, onTheme: (String) -> Unit) {

@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.whispers.*
+import app.whispers.R
 import kotlinx.coroutines.launch
 
 @Composable
