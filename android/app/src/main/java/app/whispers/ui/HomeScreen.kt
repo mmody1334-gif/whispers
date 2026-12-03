@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,11 +125,19 @@ fun HomeScreen(
         }
 
         // mood chips
+        // full-bleed toward the end edge: widen the row past the parent's 18dp gutter so chips
+        // scroll to the screen edge (negative padding is not allowed in Compose, hence layout{})
         Row(
-            Modifier.padding(top = 12.dp).padding(horizontal = (-18).dp).horizontalScroll(rememberScrollState()),
+            Modifier
+                .padding(top = 12.dp)
+                .layout { measurable, constraints ->
+                    val gutter = 18.dp.roundToPx()
+                    val placeable = measurable.measure(constraints.offset(horizontal = gutter))
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                }
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Spacer(Modifier.width(10.dp))
             WChip(if (lang == "ar") "قبل النوم" else "Before sleep", WIcons.Moon, active = true) { onOpenSearch() }
             WChip(if (lang == "ar") "هادي" else "Calm", WIcons.Leaf) { onOpenSearch() }
             WChip(if (lang == "ar") "غموض" else "Mystery", WIcons.Mystery) { onOpenSearch() }
@@ -139,7 +148,7 @@ fun HomeScreen(
                     b.sources.firstOrNull()?.let { onOpenBook(b, it) }
                 }
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(18.dp))
         }
 
         // whisper of the day hero (first bestseller item)
