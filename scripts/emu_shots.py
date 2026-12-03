@@ -68,6 +68,20 @@ def tap_text(substr, ci=0):
     return True
 
 
+def ensure_app():
+    """Fail loudly if the app is not in the foreground (e.g. crashed on launch) -
+    a screenshot of the launcher must never pass as an app screenshot."""
+    for attempt in range(3):
+        focus = sh("adb shell dumpsys activity activities | grep -i topresumedactivity")
+        if PKG in focus:
+            return
+        print(f"  !! app not in foreground (attempt {attempt + 1}), relaunching. focus: {focus[:160]}", flush=True)
+        sh(f"adb shell am start -n {PKG}/.MainActivity")
+        time.sleep(8)
+    print("FATAL: app never came to foreground - likely crashed on launch", flush=True)
+    sys.exit(1)
+
+
 def main():
     print("== install ==", flush=True)
     sh(f"adb install -r android/app/build/outputs/apk/debug/app-debug.apk", timeout=180)
@@ -76,6 +90,7 @@ def main():
     print("== launch: home ==", flush=True)
     sh(f"adb shell am start -n {PKG}/.MainActivity")
     time.sleep(18)  # live API home rows
+    ensure_app()
     shot("01-home.png")
 
     print("== search ==", flush=True)
@@ -106,6 +121,7 @@ def main():
     sh(f"adb shell am force-stop {PKG}")  # restart clean on Home
     sh(f"adb shell am start -n {PKG}/.MainActivity")
     time.sleep(10)
+    ensure_app()
     if tap_text("Settings"):
         time.sleep(4)
         if tap_text("العربية"):
