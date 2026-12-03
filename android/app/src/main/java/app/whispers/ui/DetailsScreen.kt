@@ -25,6 +25,13 @@ fun DetailsScreen(
 ) {
     val scope = rememberCoroutineScope()
     var details by remember { mutableStateOf<BookDetails?>(null) }
+    val dlTick by Downloads.tick.collectAsState()
+    LaunchedEffect(Unit) {
+        while (true) {
+            Downloads.refresh()
+            kotlinx.coroutines.delay(3000)
+        }
+    }
     var failed by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(prefs.isSaved(summary.key)) }
     val resume = remember { prefs.progressFor(source.key) }
@@ -107,6 +114,21 @@ fun DetailsScreen(
                         Modifier
                             .size(52.dp)
                             .wCard(18.dp)
+                            .clickable { Downloads.enqueueBook(source, d.title, d.author, d.cover ?: summary.cover, summary.gradIndex, d.chapters) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val bState = Downloads.bookState(source.key)
+                        WIcon(
+                            if (bState == Downloads.State.DONE) WIcons.Check else WIcons.Download,
+                            t("download"),
+                            tint = if (bState != Downloads.State.NONE) WColors.Terra else WColors.Ink,
+                            size = 21.dp,
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .size(52.dp)
+                            .wCard(18.dp)
                             .clickable { saved = prefs.toggleSaved(summary, source) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -150,6 +172,21 @@ fun DetailsScreen(
                             if (playing && resume != null) Text(tf("stopped_at", fmtClock(resume.positionMs)), size = 10, color = WColors.Muted2, weight = FontWeight.Medium)
                         }
                         ch.secs?.let { Text(fmtDuration(it), size = 10, color = WColors.Muted, weight = FontWeight.Bold) }
+                        Spacer(Modifier.width(8.dp))
+                        val dlState = Downloads.state(source.key, ch.n ?: (i + 1))
+                        WIcon(
+                            if (dlState == Downloads.State.DONE) WIcons.Check else WIcons.Download,
+                            t("download"),
+                            tint = when (dlState) {
+                                Downloads.State.DONE -> WColors.Terra
+                                Downloads.State.ACTIVE -> WColors.Terra.copy(alpha = 0.55f)
+                                Downloads.State.NONE -> WColors.Muted2
+                            },
+                            size = 16.dp,
+                            modifier = Modifier.clickable {
+                                Downloads.enqueueChapter(source, d.title, d.author, d.cover ?: summary.cover, summary.gradIndex, ch, i + 1)
+                            },
+                        )
                     }
                     if (i < d.chapters.lastIndex) Box(Modifier.fillMaxWidth().height(1.5.dp).background(WColors.Paper2))
                 }

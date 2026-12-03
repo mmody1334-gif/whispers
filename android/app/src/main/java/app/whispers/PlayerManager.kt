@@ -29,6 +29,7 @@ data class PlayerUi(
     val chapterIndex: Int = 0,
     val chapterCount: Int = 0,
     val chapterTitle: String? = null,
+    val queue: List<String> = emptyList(),
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val speed: Float = 1f,
@@ -107,37 +108,45 @@ object PlayerManager {
         lastSave = now
         val src = u.bookKey.substringBefore(":")
         val id = u.bookKey.substringAfter(":", "")
-        prefs?.saveProgress(
-            Prefs.Progress(
-                bookKey = key, gradIndex = u.gradIndex, title = u.bookTitle ?: "", author = u.author, cover = u.cover,
-                src = src, srcId = id,
-                chapterIndex = u.chapterIndex, chapterCount = u.chapterCount,
-                positionMs = u.positionMs, chapterSecs = u.durationMs / 1000,
-                updatedAt = now,
-            )
+        val progress = Prefs.Progress(
+            bookKey = key, gradIndex = u.gradIndex, title = u.bookTitle ?: "", author = u.author, cover = u.cover,
+            src = src, srcId = id,
+            chapterIndex = u.chapterIndex, chapterCount = u.chapterCount,
+            positionMs = u.positionMs, chapterSecs = u.durationMs / 1000,
+            updatedAt = now,
         )
+        prefs?.saveProgress(progress)
+        prefs?.recordHistory(progress)
     }
 
     /** Start (or resume) a book. `startIndex`/`startMs` resume from a saved point. */
     fun playBook(details: BookDetails, startIndex: Int = 0, startMs: Long = 0, gradIndex: Int = -1) {
         val c = controller ?: return
         val artwork = Api.imgUrl(details.cover)?.let { android.net.Uri.parse(it) }
+        val labels = mutableListOf<String>()
         val items = details.chapters.mapIndexed { idx, ch ->
             val lang = prefs?.effectiveLang() ?: "en"
             val label = ch.title ?: L.get("part_fmt", lang).format(ch.n ?: (idx + 1))
+            labels.add(label)
             val mdb = MediaMetadata.Builder()
                 .setTitle(label)
                 .setAlbumTitle(details.title)
                 .setArtist(details.author ?: "")
                 .setExtras(android.os.Bundle().apply { putString("bookKey", details.source.key); putInt("gradIndex", gradIndex) })
             if (artwork != null) mdb.setArtworkUri(artwork)
+            // play from disk when this part was downloaded, otherwise stream via the proxy
+            val local = Downloads.localFile(details.source.key, ch.n ?: (idx + 1))
+            val uri = local?.let { android.net.Uri.fromFile(it) } ?: android.net.Uri.parse(Api.streamUrl(ch.url))
             MediaItem.Builder()
                 .setMediaId(details.source.key + "#" + (ch.n ?: idx))
-                .setUri(Api.streamUrl(ch.url))
+                .setUri(uri)
                 .setMediaMetadata(mdb.build())
                 .build()
         }
-        c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex.coerceAtLeast(0)), startMs.coerceAtLeast(0))
+        // auto-rewind a few seconds on resume so the sentence comes back (Voice-style)
+        val start = if (startMs > 8000) startMs - 5000 else startMs
+        _ui.value = _ui.value.copy(queue = labels)
+        c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex.coerceAtLeast(0)), start.coerceAtLeast(0))
         c.prepare()
         c.play()
         expanded.value = true
@@ -149,6 +158,10 @@ object PlayerManager {
     fun back15() = controller?.seekBack()
     fun fwd30() = controller?.seekForward()
     fun seekTo(index: Int, ms: Long = 0) = controller?.seekTo(index, ms)
+    fun seekToChapter(index: Int) {
+        controller?.seekTo(index, 0L)
+        controller?.play()
+    }
     fun seekMs(ms: Long) = controller?.seekTo(ms)
     fun setSpeed(s: Float) = controller?.setPlaybackSpeed(s)
 

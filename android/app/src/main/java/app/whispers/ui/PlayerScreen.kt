@@ -21,6 +21,7 @@ import kotlin.math.sin
 fun PlayerScreen(ui: PlayerUi, onCollapse: () -> Unit) {
     var showSpeed by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -102,11 +103,53 @@ fun PlayerScreen(ui: PlayerUi, onCollapse: () -> Unit) {
 
         // tools row
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            WChip("${ui.speed}×", WIcons.Gauge, active = showSpeed) { showSpeed = !showSpeed; showSleep = false }
+            WChip("${ui.speed}×", WIcons.Gauge, active = showSpeed) { showSpeed = !showSpeed; showSleep = false; showQueue = false }
             WChip(
                 if (ui.sleepAtMs != null) tf("sleep_min_fmt", ((ui.sleepAtMs - System.currentTimeMillis()) / 60000).toInt().coerceAtLeast(1)) else t("sleep_timer"),
                 WIcons.Moon, active = ui.sleepAtMs != null || showSleep,
-            ) { showSleep = !showSleep; showSpeed = false }
+            ) { showSleep = !showSleep; showSpeed = false; showQueue = false }
+            if (ui.queue.size > 1) {
+                WChip(t("queue"), WIcons.Queue, active = showQueue) { showQueue = !showQueue; showSpeed = false; showSleep = false }
+            }
+        }
+
+        if (showQueue && ui.queue.size > 1) {
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 230.dp)
+                    .wCard(18.dp)
+                    .padding(6.dp),
+            ) {
+                androidx.compose.foundation.lazy.LazyColumn {
+                    items(ui.queue.size) { i ->
+                        val current = i == ui.chapterIndex
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { PlayerManager.seekToChapter(i); showQueue = false }
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("${i + 1}", size = 11, weight = FontWeight.ExtraBold, color = if (current) WColors.Terra else WColors.Muted2)
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                ui.queue[i],
+                                size = 13,
+                                weight = if (current) FontWeight.ExtraBold else FontWeight.Medium,
+                                color = if (current) WColors.TerraDeep else WColors.Ink,
+                                maxLines = 1,
+                            )
+                            if (current) {
+                                Spacer(Modifier.weight(1f))
+                                WIcon(WIcons.Logo, null, tint = WColors.Terra, size = 14.dp)
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (showSpeed) {

@@ -105,6 +105,35 @@ def _tap_text_once(substr):
     return True
 
 
+def tap_desc(substr, ci=0, retries=3):
+    """Tap the ci-th node whose content-desc contains substr."""
+    for attempt in range(retries):
+        xml = ui_xml()
+        low = substr.lower()
+        matches = []
+        for pat in (r'<node[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+                    r'<node[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*?content-desc="([^"]*)"'):
+            for m in re.finditer(pat, xml):
+                if pat.startswith('<node[^>]*?content-desc'):
+                    desc, x1, y1, x2, y2 = m.group(1), m.group(2), m.group(3), m.group(4), m.group(5)
+                else:
+                    x1, y1, x2, y2, desc = m.group(1), m.group(2), m.group(3), m.group(4), m.group(5)
+                if low in desc.lower():
+                    matches.append(((int(x1) + int(x2)) // 2, (int(y1) + int(y2)) // 2, desc))
+            if matches:
+                break
+        if matches:
+            x, y, desc = matches[min(ci, len(matches) - 1)]
+            print(f"  tap desc '{desc}' at {x},{y} (match {ci})", flush=True)
+            sh(f"adb shell input tap {x} {y}")
+            return True
+        if attempt < retries - 1:
+            print(f"  retry {attempt + 1} for desc: {substr}", flush=True)
+            time.sleep(5)
+    print("  !! desc not found:", substr, flush=True)
+    return False
+
+
 def ensure_app():
     """Fail loudly if the app is not in the foreground (e.g. crashed on launch) -
     a screenshot of the launcher must never pass as an app screenshot."""
@@ -205,6 +234,49 @@ def main():
             time.sleep(4)
             tap_text("English")
             time.sleep(3)
+
+    print("== downloads / history / queue ==", flush=True)
+    # small book: Aesop fables on LibriVox have ~1-2 min chapters - a real download finishes fast
+    sh(f"adb shell am force-stop {PKG}")
+    sh(f"adb shell am start -n {PKG}/.MainActivity")
+    time.sleep(12)
+    ensure_app()
+    if tap_text("Find any book"):
+        time.sleep(1)
+        sh("adb shell input text aesop")
+        time.sleep(7)
+        if tap_text("Aesop"):
+            time.sleep(9)
+            # chapter 1's per-row download icon = second "Download" desc (first is the header download-all)
+            if tap_desc("Download", ci=1):
+                time.sleep(14)  # DownloadManager fetches a short fable through the proxy
+            shot("09-details-download.png")
+            tap_text("Listen")
+            time.sleep(10)
+            shot("10-player-offline.png")
+            sh("adb shell input keyevent 4")
+            time.sleep(2)
+
+    # library tabs: downloads + history
+    sh("adb shell input keyevent 4")
+    time.sleep(2)
+    if tap_text("Library"):
+        time.sleep(4)
+        if tap_text("Downloads"):
+            time.sleep(5)
+        shot("11-library-downloads.png")
+        if tap_text("History"):
+            time.sleep(3)
+        shot("12-library-history.png")
+        # open the first history entry, play, show the queue
+        xml = ui_xml()
+        if tap_text("ago") or tap_text("now"):
+            time.sleep(8)
+            tap_text("Listen")
+            time.sleep(10)
+            if tap_text("Up next"):
+                time.sleep(2)
+            shot("13-player-queue.png")
 
     print("== done ==", flush=True)
     return 0

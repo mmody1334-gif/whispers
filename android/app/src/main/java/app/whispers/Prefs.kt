@@ -63,6 +63,48 @@ class Prefs(context: Context) {
         }.getOrNull()
     }
 
+    // ---- downloads registry (owned by Downloads) ----
+    var downloadsJson: String
+        get() = sp.getString("downloads_v1", "[]") ?: "[]"
+        set(v) = sp.edit().putString("downloads_v1", v).apply()
+
+    // ---- listening history (most recent first, capped at 100) ----
+    data class HistoryEntry(
+        val bookKey: String, val gradIndex: Int, val title: String, val author: String?, val cover: String?,
+        val src: String, val srcId: String, val chapterIndex: Int, val chapterCount: Int,
+        val positionMs: Long, val chapterSecs: Long?, val updatedAt: Long,
+    )
+
+    fun recordHistory(p: Progress) {
+        val list = history().filterNot { it.bookKey == p.bookKey }.toMutableList()
+        list.add(0, HistoryEntry(p.bookKey, p.gradIndex, p.title, p.author, p.cover, p.src, p.srcId,
+            p.chapterIndex, p.chapterCount, p.positionMs, p.chapterSecs, p.updatedAt))
+        val arr = JSONArray()
+        list.take(100).forEach { h ->
+            arr.put(JSONObject()
+                .put("bookKey", h.bookKey).put("gradIndex", h.gradIndex).put("title", h.title)
+                .put("author", h.author).put("cover", h.cover).put("src", h.src).put("srcId", h.srcId)
+                .put("chapterIndex", h.chapterIndex).put("chapterCount", h.chapterCount)
+                .put("positionMs", h.positionMs).put("chapterSecs", h.chapterSecs).put("updatedAt", h.updatedAt))
+        }
+        sp.edit().putString("history_v1", arr.toString()).apply()
+    }
+
+    fun history(): List<HistoryEntry> = runCatching {
+        val a = JSONArray(sp.getString("history_v1", "[]") ?: "[]")
+        (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            HistoryEntry(
+                o.getString("bookKey"), o.optInt("gradIndex", -1), o.getString("title"),
+                o.optString("author").ifBlank { null }, o.optString("cover").ifBlank { null },
+                o.getString("src"), o.getString("srcId"), o.getInt("chapterIndex"), o.getInt("chapterCount"),
+                o.getLong("positionMs"), if (o.isNull("chapterSecs")) null else o.getLong("chapterSecs"), o.getLong("updatedAt"),
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    fun clearHistory() = sp.edit().remove("history_v1").apply()
+
     // ---- saved books (library) ----
     fun saved(): List<BookSummary> {
         val s = sp.getString("saved_books", "[]") ?: "[]"
