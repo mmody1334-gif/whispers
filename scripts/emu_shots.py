@@ -38,7 +38,17 @@ def ui_xml():
     return sh("adb pull /sdcard/ui.xml /tmp/ui.xml && cat /tmp/ui.xml", timeout=60)
 
 
-def find_text(substr):
+def find_text(substr, retries=3):
+    for attempt in range(retries):
+        r = _find_text_once(substr)
+        if r:
+            return r
+        if attempt < retries - 1:
+            time.sleep(5)
+    return None
+
+
+def _find_text_once(substr):
     """Return (cx, cy, y_bottom, text) of the first visible node whose text contains substr."""
     xml = ui_xml()
     low = substr.lower()
@@ -55,7 +65,17 @@ def tap_at(x, y):
     sh(f"adb shell input tap {x} {y}")
 
 
-def tap_text(substr, ci=0):
+def tap_text(substr, ci=0, retries=3):
+    for attempt in range(retries):
+        if _tap_text_once(substr):
+            return True
+        if attempt < retries - 1:
+            print(f"  retry {attempt + 1}/{retries - 1} for: {substr}", flush=True)
+            time.sleep(5)
+    return False
+
+
+def _tap_text_once(substr):
     """Tap the center of the first visible node whose text contains substr (case-insensitive)."""
     xml = ui_xml()
     low = substr.lower()
@@ -137,7 +157,7 @@ def main():
     # the app's language is chosen in Settings (fully EN or fully AR, never mixed)
     sh(f"adb shell am force-stop {PKG}")  # restart clean on Home
     sh(f"adb shell am start -n {PKG}/.MainActivity")
-    time.sleep(10)
+    time.sleep(14)
     ensure_app()
     if tap_text("Settings"):
         time.sleep(4)
