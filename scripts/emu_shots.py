@@ -213,9 +213,18 @@ def home_ready():
 
 
 
+def collapse_player():
+    """Dismiss the expanded player overlay if it is covering the tabs."""
+    xml = ui_xml()
+    if "collapse" in xml:
+        if tap_desc("collapse", retries=1):
+            time.sleep(2)
+
+
 def go_home():
     """BACK until a main tab (bottom bar / search field) is in the hierarchy; relaunch
     the app if BACK popped us out to the launcher."""
+    collapse_player()
     for attempt in range(5):
         xml = ui_xml()
         if "Find any book" in xml or "دوّر على أي كتاب" in xml or 'text="Library"' in xml or 'text="المكتبة"' in xml:
