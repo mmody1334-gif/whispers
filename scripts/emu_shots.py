@@ -491,6 +491,13 @@ def main():
     else:
         print("  !! settings tab not found", flush=True)
 
+    print("== launcher icon ==", flush=True)
+    sh("adb shell input keyevent 3")  # HOME
+    time.sleep(3)
+    shot("21-launcher.png")
+    sh(f"adb shell am start -n {PKG}/.MainActivity")
+    time.sleep(4)
+
     print("== done ==", flush=True)
     return 0
 

@@ -1,6 +1,8 @@
 package app.whispers.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -317,7 +319,7 @@ fun MiniPlayer(ui: PlayerUi, onClick: () -> Unit) {
 @Composable
 fun LoadingBox(msg: String) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        WIcon(WIcons.Logo, null, tint = WColors.Terra, size = 44.dp)
+        Image(painterResource(R.drawable.whispers_mark), null, Modifier.size(56.dp))
         Spacer(Modifier.height(14.dp))
         Text(msg, size = 14, color = WColors.Muted, weight = FontWeight.Medium)
     }

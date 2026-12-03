@@ -1,5 +1,6 @@
 package app.whispers.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -33,13 +35,11 @@ fun MenuDrawer(onPasteLink: () -> Unit, onGoLibrary: () -> Unit, onGoSettings: (
     ) {
         Spacer(Modifier.height(28.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(WColors.Terra),
-                contentAlignment = Alignment.Center,
-            ) { WIcon(WIcons.Logo, null, tint = WColors.OnTerra, size = 24.dp) }
+            Image(
+                painter = painterResource(R.drawable.whispers_mark),
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+            )
             Spacer(Modifier.width(12.dp))
             Text(t("app_name"), size = 20, weight = FontWeight.Bold, display = true)
         }

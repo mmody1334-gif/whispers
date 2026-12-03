@@ -1,6 +1,8 @@
 package app.whispers.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -86,7 +88,7 @@ fun SettingsScreen(prefs: Prefs, lang: String, onLang: (String) -> Unit, themeMo
         // about
         Column(Modifier.fillMaxWidth().wCard(22.dp).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                WIcon(WIcons.Logo, null, tint = WColors.Terra, size = 21.dp)
+                Image(painterResource(R.drawable.whispers_mark), null, Modifier.size(26.dp))
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text("whispers", size = 15, weight = FontWeight.Bold, display = true)

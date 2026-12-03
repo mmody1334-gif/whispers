@@ -1,6 +1,7 @@
 package app.whispers.ui
 
 import androidx.compose.foundation.*
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -65,13 +66,11 @@ fun HomeScreen(
                 }
                 Text(t("greeting_sub"), size = 13, color = WColors.Muted, weight = FontWeight.Medium)
             }
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Brush.linearGradient(listOf(WColors.Terra, WColors.TerraDeep))),
-                contentAlignment = Alignment.Center,
-            ) { WIcon(WIcons.Logo, null, tint = WColors.OnTerra, size = 22.dp) }
+            Image(
+                painter = painterResource(R.drawable.whispers_mark),
+                contentDescription = null,
+                modifier = Modifier.size(44.dp),
+            )
         }
         Spacer(Modifier.height(14.dp))
 
