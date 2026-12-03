@@ -1,5 +1,6 @@
 package app.whispers.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -35,23 +38,110 @@ fun WIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = M
     )
 }
 
-/** Book cover: network image over a warm gradient with the title (never an empty box). */
+/** Deterministic generative artwork, seeded per book: every cover is its own small scene
+ *  (sun over dunes, arches, waves, palm sprig) in the warm Whispers palette. */
+@Composable
+fun GenerativeArt(seedIn: Int, c1: Color, c2: Color, modifier: Modifier = Modifier) {
+    val seed = kotlin.math.abs(seedIn)
+    val scene = seed % 4
+    val accent = Color(0xFFF7EFE1)
+    val gold = Color(0xFFD9A441)
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.verticalGradient(listOf(c1, c2)))
+        when (scene) {
+            0 -> { // sun over dunes
+                val sunX = w * (0.55f + (seed shr 3) % 30 / 100f)
+                drawCircle(gold.copy(alpha = 0.95f), radius = w * 0.17f, center = Offset(sunX, h * 0.30f))
+                drawCircle(accent.copy(alpha = 0.22f), radius = w * 0.26f, center = Offset(sunX, h * 0.30f))
+                for (i in 0..2) {
+                    val yBase = h * (0.62f + i * 0.14f)
+                    val p = Path()
+                    p.moveTo(0f, yBase)
+                    p.quadraticBezierTo(w * (0.3f + i * 0.15f), yBase - h * 0.13f, w, yBase + h * 0.02f)
+                    p.lineTo(w, h); p.lineTo(0f, h); p.close()
+                    drawPath(p, c2.copy(alpha = 0.35f + i * 0.2f))
+                }
+            }
+            1 -> { // arches
+                val n = 3
+                for (i in 0 until n) {
+                    val aw = w * 0.24f
+                    val left = w * 0.5f + (i - 1) * aw * 1.25f - aw / 2
+                    val top = h * 0.34f + (i % 2) * h * 0.06f
+                    val p = Path()
+                    p.moveTo(left, h)
+                    p.lineTo(left, top + aw / 2)
+                    p.arcTo(androidx.compose.ui.geometry.Rect(left, top, left + aw, top + aw), 180f, 180f, false)
+                    p.lineTo(left + aw, h)
+                    p.close()
+                    drawPath(p, accent.copy(alpha = 0.16f + i * 0.07f))
+                }
+                drawCircle(gold.copy(alpha = 0.85f), radius = w * 0.045f, center = Offset(w * 0.5f, h * 0.22f))
+            }
+            2 -> { // waves from a corner
+                val cx = if ((seed shr 2) % 2 == 0) 0f else w
+                for (i in 1..5) {
+                    drawCircle(
+                        accent.copy(alpha = 0.28f - i * 0.04f),
+                        radius = w * 0.22f * i,
+                        center = Offset(cx, h * 0.75f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.028f),
+                    )
+                }
+                drawCircle(gold.copy(alpha = 0.9f), radius = w * 0.05f, center = Offset(w * 0.5f, h * 0.25f))
+            }
+            else -> { // palm sprig
+                val stemX = w * 0.5f
+                val stemTop = h * 0.24f
+                val stemBot = h * 0.78f
+                drawLine(accent.copy(alpha = 0.75f), Offset(stemX, stemTop), Offset(stemX, stemBot), strokeWidth = w * 0.018f)
+                for (i in 0..4) {
+                    val y = stemTop + (stemBot - stemTop) * i / 4.5f
+                    val len = w * (0.20f - i * 0.016f)
+                    for (dir in listOf(-1, 1)) {
+                        val p = Path()
+                        p.moveTo(stemX, y)
+                        p.quadraticBezierTo(stemX + dir * len * 0.6f, y - h * 0.05f, stemX + dir * len, y - h * 0.02f)
+                        p.quadraticBezierTo(stemX + dir * len * 0.55f, y + h * 0.015f, stemX, y)
+                        drawPath(p, accent.copy(alpha = 0.32f))
+                    }
+                }
+                drawCircle(gold.copy(alpha = 0.9f), radius = w * 0.04f, center = Offset(stemX, stemTop - h * 0.045f))
+            }
+        }
+        // grain
+        var g = seed
+        repeat(28) {
+            g = (g * 1103515245 + 12345) and 0x7fffffff
+            val x = (g % 1000) / 1000f * w
+            g = (g * 1103515245 + 12345) and 0x7fffffff
+            val y = (g % 1000) / 1000f * h
+            drawCircle(accent.copy(alpha = 0.10f), radius = w * 0.006f, center = Offset(x, y))
+        }
+        // bottom scrim so the title stays readable
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, c2.copy(alpha = 0.55f)), startY = h * 0.55f, endY = h),
+        )
+    }
+}
+
+/** Book cover: network image when one exists, otherwise generated art with the title (never an empty box). */
 @Composable
 fun CoverImage(cover: String?, title: String, author: String?, gradIndex: Int, modifier: Modifier = Modifier, big: Boolean = false) {
     val (c1, c2) = WColors.coverGradients[gradIndex.coerceIn(0, WColors.coverGradients.lastIndex)]
     Box(modifier = modifier.clip(RoundedCornerShape(14.dp))) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(Brush.linearGradient(listOf(c1, c2)))
-        )
-        AsyncImage(
-            model = Api.imgUrl(cover),
-            contentDescription = title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize(),
-        )
-        if (cover == null) {
+        if (cover != null) {
+            Box(Modifier.matchParentSize().background(Brush.linearGradient(listOf(c1, c2))))
+            AsyncImage(
+                model = Api.imgUrl(cover),
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        } else {
+            GenerativeArt(title.hashCode() + gradIndex * 31, c1, c2, Modifier.matchParentSize())
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
