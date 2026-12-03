@@ -16,7 +16,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.ActivityCompat
+import androidx.core.view.WindowCompat
 import app.whispers.ui.*
 import kotlinx.coroutines.launch
 
@@ -47,6 +50,19 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var lang by remember { mutableStateOf(prefs.effectiveLang()) }
+            var themeMode by remember { mutableStateOf(prefs.themeMode) }
+            val systemDark = isSystemInDarkTheme()
+            val dark = when (themeMode) { "light" -> false; "dark" -> true; else -> systemDark }
+
+            SideEffect {
+                WColors.setDark(dark)
+                val bar = WColors.Paper.toArgb()
+                window.statusBarColor = bar
+                window.navigationBarColor = bar
+                val ctl = WindowCompat.getInsetsController(window, window.decorView)
+                ctl.isAppearanceLightStatusBars = !dark
+                ctl.isAppearanceLightNavigationBars = !dark
+            }
             val backStack = remember { mutableStateListOf<Screen>(Screen.Home) }
             val playerUi by PlayerManager.ui.collectAsState()
             val expanded by PlayerManager.expanded
@@ -92,7 +108,7 @@ class MainActivity : ComponentActivity() {
                                 )
                                 is Screen.Search -> SearchScreen(onOpenBook = { b, src -> backStack.add(Screen.Details(b, src)) })
                                 is Screen.Library -> LibraryScreen(prefs = prefs, onOpenBook = { b, src -> backStack.add(Screen.Details(b, src)) })
-                                is Screen.Settings -> SettingsScreen(prefs = prefs, lang = lang, onLang = { lang = it })
+                                is Screen.Settings -> SettingsScreen(prefs = prefs, lang = lang, onLang = { lang = it }, themeMode = themeMode, onTheme = { themeMode = it })
                                 is Screen.Details -> DetailsScreen(
                                     summary = s.summary,
                                     source = s.source,

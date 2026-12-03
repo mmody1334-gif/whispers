@@ -432,6 +432,41 @@ def main():
     else:
         print("  !! menu button not found", flush=True)
 
+    print("== dark mode ==", flush=True)
+    sh(f"adb shell am force-stop {PKG}")
+    sh(f"adb shell am start -n {PKG}/.MainActivity")
+    time.sleep(12)
+    ensure_app()
+    home_ready()
+    # the app may still be in Arabic: the taps below try both languages
+    if tap_text("Settings", retries=1) or tap_text("الإعدادات", retries=1):
+        time.sleep(4)
+        shot("16-settings-light.png")
+        if tap_text("Dark", retries=1) or tap_text("غامق", retries=1):
+            time.sleep(4)
+            shot("17-settings-dark.png")
+            if tap_text("Library", retries=1) or tap_text("المكتبة", retries=1):
+                time.sleep(4)
+                if tap_text("History", retries=1) or tap_text("السجل", retries=1):
+                    time.sleep(3)
+                if tap_text("ago", retries=1) or tap_text("now", retries=1) or tap_text("من ", retries=1) or tap_text("دلوقتي", retries=1):
+                    time.sleep(8)
+                    shot("18-details-dark.png")
+                    if tap_text("Listen", retries=1) or tap_text("استمع", retries=1):
+                        time.sleep(12)
+                        shot("19-player-dark.png")
+            go_home()
+            shot("20-home-dark.png")
+            # back to light for the next run
+            if tap_text("Settings", retries=1) or tap_text("الإعدادات", retries=1):
+                time.sleep(4)
+                tap_text("Light", retries=1) or tap_text("فاتح", retries=1)
+                time.sleep(3)
+        else:
+            print("  !! dark chip not found in settings", flush=True)
+    else:
+        print("  !! settings tab not found", flush=True)
+
     print("== done ==", flush=True)
     return 0
 

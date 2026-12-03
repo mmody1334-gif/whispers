@@ -14,6 +14,11 @@ class Prefs(context: Context) {
         get() = sp.getString("lang", null)
         set(v) = sp.edit().putString("lang", v).apply()
 
+    // ---- theme: "system" | "light" | "dark" ----
+    var themeMode: String
+        get() = sp.getString("theme", "system") ?: "system"
+        set(v) = sp.edit().putString("theme", v).apply()
+
     fun effectiveLang(): String {
         val stored = lang
         if (stored == "ar" || stored == "en") return stored
