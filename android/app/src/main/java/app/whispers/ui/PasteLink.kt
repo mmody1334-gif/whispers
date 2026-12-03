@@ -76,11 +76,16 @@ fun PasteLinkDialog(onDismiss: () -> Unit, onOpen: (BookSummary, AudioSource) ->
     var link by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var errMsg by remember { mutableStateOf<String?>(null) }
+    // resolve strings here: t() is composable and submit() is not
+    val errBad = t("link_err_bad")
+    val errYoutube = t("link_err_youtube")
+    val errNoAudio = t("link_err_no_audio")
+    val errFetch = t("link_err_fetch")
 
     fun submit() {
         val u = link.trim()
         if (!u.startsWith("https://") && !u.startsWith("http://")) {
-            errMsg = t("link_err_bad")
+            errMsg = errBad
             return
         }
         busy = true
@@ -98,10 +103,10 @@ fun PasteLinkDialog(onDismiss: () -> Unit, onOpen: (BookSummary, AudioSource) ->
                     busy = false
                     val m = e.message ?: ""
                     errMsg = when {
-                        "youtube_blocked" in m -> t("link_err_youtube")
-                        "no_audio" in m -> t("link_err_no_audio")
-                        "bad_link" in m -> t("link_err_bad")
-                        else -> t("link_err_fetch")
+                        "youtube_blocked" in m -> errYoutube
+                        "no_audio" in m -> errNoAudio
+                        "bad_link" in m -> errBad
+                        else -> errFetch
                     }
                 }
         }
