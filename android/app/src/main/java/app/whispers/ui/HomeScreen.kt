@@ -132,7 +132,10 @@ fun HomeScreen(
                 .padding(top = 12.dp)
                 .layout { measurable, constraints ->
                     val gutter = 18.dp.roundToPx()
-                    val placeable = measurable.measure(constraints.offset(horizontal = gutter))
+                    val wider = constraints.copy(
+                        maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + gutter else constraints.maxWidth,
+                    )
+                    val placeable = measurable.measure(wider)
                     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 }
                 .horizontalScroll(rememberScrollState()),
