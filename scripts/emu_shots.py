@@ -498,6 +498,22 @@ def main():
     sh(f"adb shell am start -n {PKG}/.MainActivity")
     time.sleep(4)
 
+    print("== cancel crash repro ==", flush=True)
+    go_home()
+    time.sleep(1)
+    tap_text_eq("Search")
+    time.sleep(2)
+    tap_text("Find any book")
+    time.sleep(1)
+    sh("adb shell input text atomic")
+    time.sleep(6)
+    tap_text_eq("Cancel")
+    time.sleep(3)
+    shot("22-after-cancel.png")
+    print("  app pid after cancel:", sh("adb shell pidof app.whispers") or "NONE (crashed?)", flush=True)
+    sh("adb logcat -d -t 4000 > /sdcard/logcat.txt")
+    sh("adb pull /sdcard/logcat.txt shots/logcat.txt")
+
     print("== done ==", flush=True)
     return 0
 
