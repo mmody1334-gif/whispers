@@ -113,15 +113,17 @@ export async function gaBook(urlOrSlug) {
   const og = (p) => new RegExp(`<meta property="og:${p}" content="([^"]+)"`).exec(html)?.[1];
   const { author, title } = splitGaTitle(stripTags(og('title') || ''));
   const desc = stripTags(og('description') || '');
-  // largest cover image on the page
-  const imgs = [...html.matchAll(/<img[^>]+src="(https:\/\/goldenaudiobooks\.com\/wp-content\/uploads\/[^"]+)"[^>]*srcset="([^"]+)"/g)];
-  let cover = null;
-  for (const im of imgs) {
-    const cand = im[2].split(',').map((s) => s.trim().split(' ')).filter((p) => p[0]);
-    cand.sort((x, y) => parseInt(y[1]) - parseInt(x[1]));
-    if (cand[0] && parseInt(cand[0][1]) >= 300) { cover = cand[0][0]; break; }
+  // the book cover is the page's og:image; img tags are mostly related-post thumbs
+  let cover = og('image') || null;
+  if (!cover) {
+    const imgs = [...html.matchAll(/<img[^>]+src="(https:\/\/goldenaudiobooks\.com\/wp-content\/uploads\/[^"]+)"[^>]*srcset="([^"]+)"/g)];
+    for (const im of imgs) {
+      const cand = im[2].split(',').map((s) => s.trim().split(' ')).filter((p) => p[0]);
+      cand.sort((x, y) => parseInt(y[1]) - parseInt(x[1]));
+      if (cand[0] && parseInt(cand[0][1]) >= 300) { cover = cand[0][0]; break; }
+    }
+    if (!cover) cover = imgs[0]?.[1] || null;
   }
-  if (!cover) cover = imgs[0]?.[1] || null;
   // upgrade WordPress thumbnails (…-50x50.jpg) to the full-size upload
   if (cover) cover = cover.replace(/-\d+x\d+(\.(?:jpe?g|png|webp))(\?.*)?$/i, '$1');
   // audio chapters: direct mp3 links (ipaudio.club hosts GA files)
