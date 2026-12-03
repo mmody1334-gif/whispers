@@ -81,9 +81,15 @@ def main():
     print("== search ==", flush=True)
     if tap_text("Find any book"):
         time.sleep(1)
-        sh("adb shell input text 'atomic%s habits'")
-        time.sleep(6)  # debounce + live search
+        sh("adb shell input text atomic")
+        time.sleep(7)  # debounce + live search
+        xml = ui_xml()
+        if "Retry" in xml:  # transient network blip on the emulator
+            tap_text("Retry")
+            time.sleep(7)
         shot("02-search.png")
+        sh("adb shell input keyevent 4")  # close keyboard
+        time.sleep(1)
 
         print("== details ==", flush=True)
         if tap_text("Atomic Habits"):
@@ -97,16 +103,19 @@ def main():
 
     print("== arabic home ==", flush=True)
     # the app's language is chosen in Settings (fully EN or fully AR, never mixed)
+    sh(f"adb shell am force-stop {PKG}")  # restart clean on Home
+    sh(f"adb shell am start -n {PKG}/.MainActivity")
+    time.sleep(10)
     if tap_text("Settings"):
         time.sleep(4)
         if tap_text("العربية"):
             time.sleep(4)
         shot("05-settings-ar.png")
-        if tap_text("الرئيسية") or tap_text("Home"):
-            time.sleep(6)
+        if tap_text("الرئيسية"):
+            time.sleep(8)
         shot("06-home-ar.png")
         # leave the app in English for the next run
-        if tap_text("الإعدادات") or tap_text("Settings"):
+        if tap_text("الإعدادات"):
             time.sleep(4)
             tap_text("English")
             time.sleep(3)
