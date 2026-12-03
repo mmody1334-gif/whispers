@@ -70,7 +70,7 @@ data class BookDetails(
                 source = AudioSource(o.optString("source"), o.optString("id"), o.strOrNull("cover")),
                 title = o.optString("title"),
                 author = o.strOrNull("author"),
-                description = o.strOrNull("description"),
+                description = o.strOrNull("description") ?: "",
                 cover = o.strOrNull("cover"),
                 language = o.strOrNull("language"),
                 totalSecs = if (o.isNull("totalSecs")) null else o.optLong("totalSecs"),
