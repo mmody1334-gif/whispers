@@ -170,6 +170,11 @@ def main():
     print("== install ==", flush=True)
     sh(f"adb install -r android/app/build/outputs/apk/debug/app-debug.apk", timeout=180)
     sh(f"adb shell pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    # CI emulator flakiness: the Pixel Launcher ANRs in the background and its dialog
+    # steals the window hierarchy; suppress background ANR dialogs and restart it clean
+    sh("adb shell settings put global anr_show_background 0")
+    sh("adb shell am force-stop com.google.android.apps.nexuslauncher")
+    time.sleep(3)
 
     print("== launch: home ==", flush=True)
     sh(f"adb shell am start -n {PKG}/.MainActivity")
