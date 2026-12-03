@@ -166,6 +166,33 @@ def ensure_app():
     sys.exit(1)
 
 
+
+def wait_net():
+    """CI emulator data can take a while after boot; the app shows the network-error
+    state if we launch before it is up."""
+    for attempt in range(30):
+        out = sh("adb shell ping -c 1 -W 2 8.8.8.8")
+        if "received" in out and " 0 received" not in out and " 0 packets received" not in out:
+            print("  network up", flush=True)
+            return
+        time.sleep(4)
+    print("  !! network never came up; continuing anyway", flush=True)
+
+
+def home_ready():
+    """Tap through the 'could not reach the library' error state until home content
+    (the search field) is on screen."""
+    for attempt in range(6):
+        xml = ui_xml()
+        if "Find any book" in xml or "دوّر على أي كتاب" in xml:
+            return True
+        if not tap_text("Retry", retries=1):
+            tap_text("حاول تاني", retries=1)
+        time.sleep(8)
+    print("  !! home never left the error state", flush=True)
+    return False
+
+
 def main():
     print("== install ==", flush=True)
     sh(f"adb install -r android/app/build/outputs/apk/debug/app-debug.apk", timeout=180)
@@ -176,10 +203,13 @@ def main():
     sh("adb shell am force-stop com.google.android.apps.nexuslauncher")
     time.sleep(3)
 
+    wait_net()
     print("== launch: home ==", flush=True)
     sh(f"adb shell am start -n {PKG}/.MainActivity")
     time.sleep(18)  # live API home rows
     ensure_app()
+    home_ready()
+    time.sleep(4)
     shot("01-home.png")
 
     print("== search ==", flush=True)
@@ -211,6 +241,7 @@ def main():
     sh(f"adb shell am start -n {PKG}/.MainActivity")
     time.sleep(14)
     ensure_app()
+    home_ready()
     if tap_text("Settings"):
         time.sleep(4)
         if tap_text("العربية"):
@@ -264,6 +295,8 @@ def main():
     sh(f"adb shell am start -n {PKG}/.MainActivity")
     time.sleep(12)
     ensure_app()
+    wait_net()
+    home_ready()
     # the app may still be in Arabic here (the switch-back above is best-effort): force English
     if not find_text("Find any book", retries=1):
         print("  app not in English, switching via settings", flush=True)
@@ -271,8 +304,10 @@ def main():
             time.sleep(4)
             tap_text("English", retries=1)
             time.sleep(3)
-            tap_text("الرئيسية", retries=1)
+            if not tap_text("Home", retries=1):
+                tap_text("الرئيسية", retries=1)
             time.sleep(6)
+            home_ready()
     if tap_text("Find any book"):
         time.sleep(1)
         sh("adb shell input text aesop")
