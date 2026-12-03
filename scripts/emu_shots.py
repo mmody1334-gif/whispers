@@ -78,6 +78,25 @@ def _find_text_once(substr):
     return None
 
 
+def tap_class(cls, ci=0, retries=3):
+    """Tap the ci-th node of a class name (e.g. android.widget.EditText)."""
+    for attempt in range(retries):
+        xml = ui_xml()
+        pat = re.compile(r'<node[^>]*class="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
+        matches = [m for m in pat.finditer(xml) if m.group(1) == cls]
+        if len(matches) > ci:
+            m = matches[ci]
+            x = (int(m.group(2)) + int(m.group(4))) // 2
+            y = (int(m.group(3)) + int(m.group(5))) // 2
+            print(f"  tap class '{cls}' at {x},{y}", flush=True)
+            tap_at(x, y)
+            return True
+        print(f"  retry {attempt + 1} for class: {cls}", flush=True)
+        time.sleep(5)
+    print(f"  !! class not found: {cls}", flush=True)
+    return False
+
+
 def tap_at(x, y):
     print(f"  tap at {x},{y}", flush=True)
     sh(f"adb shell input tap {x} {y}")
@@ -362,6 +381,34 @@ def main():
             if tap_text("Up next"):
                 time.sleep(2)
             shot("13-player-queue.png")
+
+    print("== paste link ==", flush=True)
+    # a small real MP3 on a non-catalog host: proves extraction + direct playback end to end
+    sh(f"adb shell am force-stop {PKG}")
+    sh(f"adb shell am start -n {PKG}/.MainActivity")
+    time.sleep(12)
+    ensure_app()
+    home_ready()
+    if tap_desc("Menu") or tap_desc("القائمة"):
+        time.sleep(2)
+        if tap_text("Paste a link") or tap_text("الصق لينك"):
+            time.sleep(2)
+            if tap_class("android.widget.EditText"):
+                time.sleep(1)
+                sh("adb shell input text https://samplelib.com/lib/preview/mp3/sample-9s.mp3")
+                time.sleep(1)
+                sh("adb shell input keyevent 4")  # close keyboard so the button is visible
+                time.sleep(1)
+                if tap_text("Bring the book"):
+                    time.sleep(16)  # HEAD check + details render
+                    shot("14-paste-link.png")
+                    if tap_text("Listen"):
+                        time.sleep(10)
+                        shot("15-link-player.png")
+        else:
+            print("  !! paste link entry not found in drawer", flush=True)
+    else:
+        print("  !! menu button not found", flush=True)
 
     print("== done ==", flush=True)
     return 0
