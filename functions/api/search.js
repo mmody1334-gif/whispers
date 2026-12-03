@@ -1,9 +1,20 @@
 // GET /api/search?q=...
-// Unified search: GoldenAudiobooks (audio) + LibriVox (audio) + Open Library (metadata/covers).
-import { json, err, norm, normAr, gaSearch, splitGaTitle, lvSearch, olSearch, iaSearch, iaSearchPhrase, podSearch } from './_shared.js';
+// Unified search: Rawy (AR) + IslamHouse (AR) + GoldenAudiobooks + LibriVox + Internet Archive + Podcasts (Fyyd/iTunes) + Open Library (cover enrichment).
+import {
+  json, err, norm, normAr, extractSeriesIndex,
+  gaSearch, splitGaTitle, lvSearch, olSearch, iaSearch, iaSearchPhrase,
+  podSearch, rawySearch, ihSearch,
+} from './_shared.js';
 
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Range, Content-Type' } });
+}
+
+function pushSource(e, srcObj) {
+  if (!srcObj || !srcObj.src || !srcObj.id) return;
+  if (!e.sources.some((s) => s.src === srcObj.src && s.id === srcObj.id)) {
+    e.sources.push(srcObj);
+  }
 }
 
 export async function onRequestGet({ request }) {
@@ -12,33 +23,43 @@ export async function onRequestGet({ request }) {
   if (q.length < 2) return err('query too short', 400);
 
   const arabic = /[\u0600-\u06FF]/.test(q);
-  // Arabic podcasts live under several storefronts; merge EG/SA/AE and dedupe by feed
   const podSearches = arabic
-    ? Promise.allSettled([podSearch(q, { country: 'EG' }), podSearch(q, { country: 'SA' }), podSearch(q, { country: 'AE' })])
+    ? Promise.allSettled([podSearch(q, { country: 'EG' }), podSearch(q, { country: 'SA' })])
         .then((rs) => {
           const seen = new Set();
           const out = [];
-          for (const r of rs) if (r.status === 'fulfilled') for (const p of r.value) if (!seen.has(p.id)) { seen.add(p.id); out.push(p); }
+          for (const r of rs) {
+            if (r.status !== 'fulfilled') continue;
+            for (const p of r.value) {
+              const k = p.id.replace(/\/+$/, '').toLowerCase();
+              if (!seen.has(k)) { seen.add(k); out.push(p); }
+            }
+          }
           return out;
         })
     : podSearch(q, { country: 'US' });
-  const [gaR, lvR, olR, iaR, iaPhraseR, podR] = await Promise.allSettled([
+
+  const [gaR, lvR, olR, iaR, iaPhraseR, podR, rwR, ihR] = await Promise.allSettled([
     gaSearch(q),
     lvSearch(q),
     olSearch(q),
     iaSearch(q),
     arabic ? iaSearchPhrase(q) : Promise.resolve([]),
     podSearches,
+    arabic ? rawySearch(q, { max: 12 }) : Promise.resolve([]),
+    arabic ? ihSearch(q, { max: 8 }) : Promise.resolve([]),
   ]);
+
   const ga = gaR.status === 'fulfilled' ? gaR.value : [];
   const lv = lvR.status === 'fulfilled' ? lvR.value : [];
   const ol = olR.status === 'fulfilled' ? olR.value : [];
-  // phrase-targeted IA hits first - they are the ones the query actually names
   const ia = [...(iaPhraseR.status === 'fulfilled' ? iaPhraseR.value : []), ...(iaR.status === 'fulfilled' ? iaR.value : [])];
   const pod = podR.status === 'fulfilled' ? podR.value : [];
+  const rw = rwR.status === 'fulfilled' ? rwR.value : [];
+  const ih = ihR.status === 'fulfilled' ? ihR.value : [];
 
   const byKey = new Map();
-  const keyOf = (title, author) => `${norm(title)}|${norm(author || '').split(' ').pop() || ''}`;
+  const keyOf = (title, author) => `${normAr(norm(title))}|${normAr(norm(author || '')).split(' ').pop() || ''}`;
   const entry = (title, author) => {
     const k = keyOf(title, author);
     if (!byKey.has(k)) {
@@ -47,12 +68,26 @@ export async function onRequestGet({ request }) {
     return byKey.get(k);
   };
 
+  for (const b of rw) {
+    if (!b.title) continue;
+    const e = entry(b.title, b.author);
+    e.language = e.language || b.language || 'ar';
+    pushSource(e, { src: 'rw', id: b.id, cover: b.cover || null });
+  }
+
+  for (const b of ih) {
+    if (!b.title) continue;
+    const e = entry(b.title, b.author);
+    e.language = e.language || b.language || 'ar';
+    pushSource(e, { src: 'ih', id: b.id, cover: b.cover || null });
+  }
+
   for (const it of ga.slice(0, 12)) {
     const { author, title } = splitGaTitle(it.rawTitle);
     if (!title) continue;
     const e = entry(title, author);
     e.cover = e.cover || it.cover;
-    e.sources.push({ src: 'ga', id: it.slug, cover: it.cover });
+    pushSource(e, { src: 'ga', id: it.slug, cover: it.cover });
   }
 
   for (const b of lv) {
@@ -60,12 +95,12 @@ export async function onRequestGet({ request }) {
     const e = entry(b.title, author);
     e.cover = e.cover || b.coverart_jpg || b.coverart_thumbnail || null;
     e.language = e.language || (b.language || '').toLowerCase() || null;
-    e.sources.push({
+    pushSource(e, {
       src: 'lv',
       id: String(b.id),
       cover: b.coverart_jpg || b.coverart_thumbnail || null,
-      totalSecs: parseInt(b.totaltimesecs) || null,
-      chapters: parseInt(b.num_sections) || null,
+      totalSecs: parseInt(b.totaltimesecs, 10) || null,
+      chapters: parseInt(b.num_sections, 10) || null,
     });
   }
 
@@ -73,26 +108,37 @@ export async function onRequestGet({ request }) {
     const e = entry(b.title, b.creator);
     e.cover = e.cover || b.cover;
     e.year = e.year || b.year;
-    e.sources.push({ src: 'ia', id: b.id, cover: b.cover });
+    pushSource(e, { src: 'ia', id: b.id, cover: b.cover });
   }
 
   for (const p of pod) {
     const e = entry(p.title, p.author);
     e.cover = e.cover || p.cover;
-    e.sources.push({ src: 'pod', id: p.id, cover: p.cover });
+    e.language = e.language || p.language || null;
+    pushSource(e, { src: 'pod', id: p.id, cover: p.cover });
   }
 
-  // Open Library: enrich covers/language/year, and add title-only matches at the end
+  // Open Library: enrich covers/author/year/language on existing playable entries only (no 0-source ghost books)
+  const playable = [...byKey.values()].filter((e) => e.title && e.sources.length > 0 && norm(e.title).length > 1);
   for (const d of ol) {
-    const author = d.author_name?.[0] || null;
-    const e = entry(d.title, author);
-    e.cover = e.cover || (d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null);
-    e.year = e.year || d.first_publish_year || null;
-    if (!e.language && d.language?.length) e.language = d.language[0];
+    const dt = normAr(norm(d.title || ''));
+    if (dt.length < 3) continue;
+    const olCover = d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null;
+    const olAuthor = d.author_name?.[0] || null;
+    for (const e of playable) {
+      const et = normAr(norm(e.title));
+      if (et === dt || et.includes(dt) || dt.includes(et)) {
+        if (!e.cover && olCover) e.cover = olCover;
+        if (!e.author && olAuthor) e.author = olAuthor;
+        if (!e.year && d.first_publish_year) e.year = d.first_publish_year;
+        if (!e.language && d.language?.length) e.language = d.language[0];
+      }
+    }
   }
 
   const nq = normAr(norm(q));
   const qWords = nq.split(' ').filter(Boolean);
+  const STRUCTURED = new Set(['rw', 'ga', 'lv', 'ih']);
   const score = (e) => {
     const nt = normAr(norm(e.title));
     const na = normAr(norm(e.author || ''));
@@ -101,31 +147,50 @@ export async function onRequestGet({ request }) {
     if (nt === nq) s += 6;
     else if (nt.startsWith(nq)) s += 4;
     else if (nt.includes(nq)) s += 3;
-    if (na && na.includes(nq)) s += 5; // the query names the author
+    if (na && na.includes(nq)) s += 5;
     const hits = qWords.filter((w) => hay.includes(w)).length;
     e._overlap = hits;
     s += hits * 1.5;
     if (hits === qWords.length) s += 2;
     s += Math.min(e.sources.length, 2) * 0.5;
+    if (e.sources.some((src) => STRUCTURED.has(src.src))) s += 0.6;
     if (e.cover) s += 0.25;
+    e._score = s;
+    e._series = extractSeriesIndex(e.title);
     return s;
   };
-  let pool = [...byKey.values()].filter((e) => e.title && norm(e.title).length > 1);
-  pool.forEach(score); // sets _overlap
+
+  let pool = playable;
+  pool.forEach(score);
   if (arabic) {
-    // Arabic broad search returns heavy unrelated noise (mushafs, ruqya sets):
-    // keep only entries that share at least one folded token with the query.
     const relevant = pool.filter((e) => e._overlap > 0);
     if (relevant.length) pool = relevant;
   }
-  const results = pool
-    .sort((a, b) => score(b) - score(a))
-    .slice(0, 24);
+
+  const baseTitle = (t) => normAr(norm(t)).replace(/\b\d+\b/g, '').replace(/\s+/g, ' ').trim();
+  const sorted = pool.sort((a, b) => {
+    if (Math.abs(b._score - a._score) <= 1.2 && a._series !== b._series && baseTitle(a.title) === baseTitle(b.title)) {
+      return a._series - b._series;
+    }
+    if (b._score !== a._score) return b._score - a._score;
+    if (a._series !== b._series) return a._series - b._series;
+    return 0;
+  });
+
+  const results = sorted.slice(0, 24).map(({ _overlap, _score, _series, ...clean }) => clean);
 
   return json({
     query: q,
     count: results.length,
-    providers: { goldenaudiobooks: ga.length, librivox: lv.length, openlibrary: ol.length, archive: ia.length, podcasts: pod.length },
+    providers: {
+      goldenaudiobooks: ga.length,
+      librivox: lv.length,
+      openlibrary: ol.length,
+      archive: ia.length,
+      podcasts: pod.length,
+      rawy: rw.length,
+      islamhouse: ih.length,
+    },
     results,
   });
 }

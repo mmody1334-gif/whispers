@@ -2,7 +2,6 @@ package app.whispers.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,14 +12,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +53,7 @@ fun GenerativeArt(seedIn: Int, c1: Color, c2: Color, modifier: Modifier = Modifi
         val h = size.height
         drawRect(Brush.verticalGradient(listOf(c1, c2)))
         when (scene) {
-            0 -> { // sun over dunes
+            0 -> {
                 val sunX = w * (0.55f + (seed shr 3) % 30 / 100f)
                 drawCircle(gold.copy(alpha = 0.95f), radius = w * 0.17f, center = Offset(sunX, h * 0.30f))
                 drawCircle(accent.copy(alpha = 0.22f), radius = w * 0.26f, center = Offset(sunX, h * 0.30f))
@@ -67,7 +66,7 @@ fun GenerativeArt(seedIn: Int, c1: Color, c2: Color, modifier: Modifier = Modifi
                     drawPath(p, c2.copy(alpha = 0.35f + i * 0.2f))
                 }
             }
-            1 -> { // arches
+            1 -> {
                 val n = 3
                 for (i in 0 until n) {
                     val aw = w * 0.24f
@@ -83,7 +82,7 @@ fun GenerativeArt(seedIn: Int, c1: Color, c2: Color, modifier: Modifier = Modifi
                 }
                 drawCircle(gold.copy(alpha = 0.85f), radius = w * 0.045f, center = Offset(w * 0.5f, h * 0.22f))
             }
-            2 -> { // waves from a corner
+            2 -> {
                 val cx = if ((seed shr 2) % 2 == 0) 0f else w
                 for (i in 1..5) {
                     drawCircle(
@@ -95,7 +94,7 @@ fun GenerativeArt(seedIn: Int, c1: Color, c2: Color, modifier: Modifier = Modifi
                 }
                 drawCircle(gold.copy(alpha = 0.9f), radius = w * 0.05f, center = Offset(w * 0.5f, h * 0.25f))
             }
-            else -> { // palm sprig
+            else -> {
                 val stemX = w * 0.5f
                 val stemTop = h * 0.24f
                 val stemBot = h * 0.78f
@@ -114,7 +113,6 @@ fun GenerativeArt(seedIn: Int, c1: Color, c2: Color, modifier: Modifier = Modifi
                 drawCircle(gold.copy(alpha = 0.9f), radius = w * 0.04f, center = Offset(stemX, stemTop - h * 0.045f))
             }
         }
-        // grain
         var g = seed
         repeat(28) {
             g = (g * 1103515245 + 12345) and 0x7fffffff
@@ -123,39 +121,42 @@ fun GenerativeArt(seedIn: Int, c1: Color, c2: Color, modifier: Modifier = Modifi
             val y = (g % 1000) / 1000f * h
             drawCircle(accent.copy(alpha = 0.10f), radius = w * 0.006f, center = Offset(x, y))
         }
-        // bottom scrim so the title stays readable
         drawRect(
             Brush.verticalGradient(listOf(Color.Transparent, c2.copy(alpha = 0.55f)), startY = h * 0.55f, endY = h),
         )
     }
 }
 
-/** Book cover: network image when one exists, otherwise generated art with the title (never an empty box). */
+/** Book cover: generative art underneath, network image on top when available (graceful fallback on failure). */
 @Composable
 fun CoverImage(cover: String?, title: String, author: String?, gradIndex: Int, modifier: Modifier = Modifier, big: Boolean = false) {
     val (c1, c2) = WColors.coverGradients[gradIndex.coerceIn(0, WColors.coverGradients.lastIndex)]
     Box(modifier = modifier.clip(RoundedCornerShape(14.dp))) {
+        GenerativeArt(title.hashCode() + gradIndex * 31, c1, c2, Modifier.matchParentSize())
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(10.dp)
+        ) {
+            Text(
+                title, color = Color(0xFFFFF6EA), size = if (big) 17 else 12,
+                weight = FontWeight.Bold, display = true, maxLines = 3,
+                lineHeight = if (big) 22 else 16,
+            )
+            if (!author.isNullOrBlank()) {
+                Text(
+                    author, color = Color(0xE6FFF6EA),
+                    size = if (big) 11 else 9, maxLines = 1, weight = FontWeight.Medium,
+                )
+            }
+        }
         if (cover != null) {
-            Box(Modifier.matchParentSize().background(Brush.linearGradient(listOf(c1, c2))))
             AsyncImage(
                 model = Api.imgUrl(cover),
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),
             )
-        } else {
-            GenerativeArt(title.hashCode() + gradIndex * 31, c1, c2, Modifier.matchParentSize())
-            Column(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(10.dp)
-            ) {
-                Text(title, color = Color(0xFFFFF6EA), size = if (big) 17 else 12,
-                    weight = FontWeight.Bold, display = true, maxLines = 3,
-                    lineHeight = if (big) 22 else 16)
-                if (!author.isNullOrBlank()) Text(author, color = Color(0xE6FFF6EA),
-                    size = if (big) 11 else 9, maxLines = 1, weight = FontWeight.Medium)
-            }
         }
     }
 }
@@ -206,7 +207,6 @@ fun WChip(label: String, icon: ImageVector? = null, active: Boolean = false, onC
                     onClick = onClick,
                 ) else Modifier
             )
-            .then(if (!active) Modifier.background(Color.Transparent) else Modifier)
             .padding(horizontal = 13.dp, vertical = 8.dp),
     ) {
         if (icon != null) {
@@ -224,12 +224,15 @@ fun Modifier.wCard(radius: Dp = 18.dp): Modifier = this
 
 @Composable
 fun SourceTag(src: String) {
+    val lang = LocalLang.current
     val (bg, ink, label) = when (src) {
+        "rw" -> Triple(WColors.OliveSoft, WColors.OliveInk, if (lang == "ar") "راوي" else "Rawy")
+        "ih" -> Triple(WColors.GoldSoft, WColors.GoldInk, if (lang == "ar") "دار الإسلام" else "IslamHouse")
         "ga" -> Triple(WColors.TerraSoft, WColors.TerraDeep, "Golden")
         "lv" -> Triple(WColors.OliveSoft, WColors.OliveInk, "LibriVox")
         "ia" -> Triple(WColors.BlueSoft, WColors.BlueInk, "Archive")
-        "pod" -> Triple(WColors.GoldSoft, WColors.GoldInk, "Podcast")
-        "lnk" -> Triple(WColors.TerraSoft, WColors.TerraDeep, "Link")
+        "pod" -> Triple(WColors.GoldSoft, WColors.GoldInk, if (lang == "ar") "بودكاست" else "Podcast")
+        "lnk" -> Triple(WColors.TerraSoft, WColors.TerraDeep, if (lang == "ar") "رابط" else "Link")
         else -> Triple(WColors.BlueSoft, WColors.BlueInk, src)
     }
     Box(
@@ -277,6 +280,7 @@ fun BottomNavBar(current: String, onSelect: (String) -> Unit) {
 @Composable
 fun MiniPlayer(ui: PlayerUi, onClick: () -> Unit) {
     if (ui.bookTitle == null) return
+    val gi = if (ui.gradIndex >= 0) ui.gradIndex else (ui.bookKey ?: "").hashCode().ushr(1) % WColors.coverGradients.size
     Row(
         Modifier
             .fillMaxWidth()
@@ -287,7 +291,7 @@ fun MiniPlayer(ui: PlayerUi, onClick: () -> Unit) {
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverImage(ui.cover, ui.bookTitle, ui.author, 0, Modifier.size(44.dp))
+        CoverImage(ui.cover, ui.bookTitle, ui.author, gi, Modifier.size(44.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(ui.bookTitle, size = 13, weight = FontWeight.Bold, maxLines = 1)
@@ -304,7 +308,6 @@ fun MiniPlayer(ui: PlayerUi, onClick: () -> Unit) {
             WIcon(if (ui.isPlaying) WIcons.Pause else WIcons.Play, "play/pause", tint = WColors.OnTerra, size = 18.dp)
         }
     }
-    // thin progress line
     if (ui.durationMs > 0) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(3.dp).clip(RoundedCornerShape(99.dp)).background(WColors.Line)) {
             Box(

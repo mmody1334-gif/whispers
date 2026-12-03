@@ -8,11 +8,22 @@ const ALLOWED = [
   /(^|\.)librivox\.org$/i,
   /(^|\.)covers\.openlibrary\.org$/i,
   /(^|\.)openlibrary\.org$/i,
-  // major podcast CDNs (RSS enclosures)
+  // Arabic audiobook providers
+  /(^|\.)makhzan\.nuqayah\.org$/i,
+  /(^|\.)rawy\.net$/i,
+  /(^|\.)islamhouse\.com$/i,
+  // Podcast directories & artwork CDNs
+  /(^|\.)mzstatic\.com$/i,
+  /(^|\.)fyyd\.de$/i,
+  /(^|\.)googleusercontent\.com$/i,
+  /(^|\.)squarespace-cdn\.com$/i,
+  /(^|\.)wp\.com$/i,
+  // Major podcast CDNs (RSS enclosures)
   /(^|\.)anchor\.fm$/i,
   /(^|\.)megaphone\.fm$/i,
   /(^|\.)pdst\.fm$/i,
   /(^|\.)simplecastaudio\.com$/i,
+  /(^|\.)simplecast\.com$/i,
   /(^|\.)buzzsprout\.com$/i,
   /(^|\.)libsyn\.com$/i,
   /(^|\.)libsynpro\.com$/i,
@@ -26,6 +37,7 @@ const ALLOWED = [
   /(^|\.)audioboom\.com$/i,
   /(^|\.)acast\.com$/i,
   /(^|\.)omnycontent\.com$/i,
+  /(^|\.)omny\.fm$/i,
   /(^|\.)cloudfront\.net$/i,
   /(^|\.)amazonaws\.com$/i,
   /(^|\.)podtrac\.com$/i,
@@ -41,6 +53,19 @@ const ALLOWED = [
   /(^|\.)podcorn\.com$/i,
   /(^|\.)chrt\.fm$/i,
   /(^|\.)chtbl\.com$/i,
+  /(^|\.)pippa\.io$/i,
+  /(^|\.)op3\.dev$/i,
+  /(^|\.)podscribe\.com$/i,
+  /(^|\.)swap\.fm$/i,
+  /(^|\.)blubrry\.(com|net)$/i,
+  /(^|\.)fireside\.fm$/i,
+  /(^|\.)pinecast\.co$/i,
+  /(^|\.)podigee\.io$/i,
+  /(^|\.)substack\.com$/i,
+  /(^|\.)substackcdn\.com$/i,
+  /(^|\.)arttrk\.com$/i,
+  /(^|\.)feedpress\.(it|me)$/i,
+  /(^|\.)podimo\.com$/i,
 ];
 
 export async function onRequestOptions() {

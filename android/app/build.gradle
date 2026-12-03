@@ -3,8 +3,10 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
-def ksFile = file(System.getenv("WHISPERS_KEYSTORE") ?: "none")
-def ksPass = System.getenv("WHISPERS_KEYSTORE_PASSWORD") ?: ""
+def envKs = System.getenv("WHISPERS_KEYSTORE")
+def localKs = file("whispers-release.jks")
+def ksFile = envKs ? file(envKs) : localKs
+def ksPass = System.getenv("WHISPERS_KEYSTORE_PASSWORD") ?: "whispers"
 
 android {
     namespace 'app.whispers'
@@ -13,8 +15,8 @@ android {
         applicationId 'app.whispers'
         minSdk 24
         targetSdk 34
-        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: '1') as int)
-        versionName "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: '0'}"
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: '25') as int)
+        versionName "1.1.${System.getenv("GITHUB_RUN_NUMBER") ?: '0'}"
         buildConfigField "String", "API_BASE", "\"${System.getenv("WHISPERS_API_BASE") ?: 'https://whispers-dku.pages.dev'}\""
     }
     signingConfigs {

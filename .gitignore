@@ -1,4 +1,5 @@
 *.jks
+*.keystore
 *.b64
 keystore/.pass
 local.properties

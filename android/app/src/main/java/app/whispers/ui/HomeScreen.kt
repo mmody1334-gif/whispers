@@ -1,7 +1,6 @@
 package app.whispers.ui
 
 import androidx.compose.foundation.*
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -15,30 +14,44 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.whispers.*
 import app.whispers.R
 import kotlinx.coroutines.launch
+import java.util.Calendar
+import kotlin.math.roundToInt
 
 @Composable
 fun HomeScreen(
     prefs: Prefs,
     onOpenMenu: () -> Unit,
-    onOpenSearch: () -> Unit,
+    onOpenSearch: (String) -> Unit,
     onOpenBook: (BookSummary, AudioSource) -> Unit,
     onResume: (Prefs.Progress) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf<List<HomeRow>?>(null) }
+    var recommended by remember { mutableStateOf<List<BookSummary>>(emptyList()) }
     var failed by remember { mutableStateOf(false) }
     val lang = LocalLang.current
+    val playerUi by PlayerManager.ui.collectAsState()
 
     LaunchedEffect(Unit) {
         failed = false
         rows = null
         rows = runCatching { Api.home() }.onFailure { failed = true }.getOrNull()
+    }
+
+    LaunchedEffect(lang, playerUi.bookKey) {
+        val hist = prefs.history()
+        val sav = prefs.saved()
+        val authors = (hist.mapNotNull { it.author } + sav.mapNotNull { it.author }).filter { it.isNotBlank() }.distinct().take(3)
+        val titles = (hist.map { it.title } + sav.map { it.title }).filter { it.isNotBlank() }.distinct().take(3)
+        val exclude = (hist.map { it.bookKey } + sav.map { it.key } + hist.map { it.title }).distinct()
+        runCatching { Api.recommend(authors, titles, exclude, lang) }
+            .onSuccess { recommended = it }
     }
 
     if (failed) {
@@ -51,7 +64,8 @@ fun HomeScreen(
         return
     }
 
-    val last = remember { prefs.lastProgress() }
+    val last = remember(playerUi.bookKey, playerUi.chapterIndex, playerUi.positionMs) { prefs.lastProgress() }
+    val isMorning = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 12 }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(14.dp))
@@ -61,7 +75,7 @@ fun HomeScreen(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(t("greeting_evening"), size = 21, weight = FontWeight.Bold, display = true)
+                    Text(t(if (isMorning) "greeting_morning" else "greeting_evening"), size = 21, weight = FontWeight.Bold, display = true)
                     Spacer(Modifier.width(8.dp))
                     WIcon(WIcons.Spark, null, tint = WColors.Gold, size = 19.dp)
                 }
@@ -80,7 +94,7 @@ fun HomeScreen(
             Modifier
                 .fillMaxWidth()
                 .wCard(18.dp)
-                .clickable { onOpenSearch() }
+                .clickable { onOpenSearch("") }
                 .padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -91,6 +105,7 @@ fun HomeScreen(
 
         // continue listening
         if (last != null) {
+            val compPct = (prefs.bookCompletionFraction(last.bookKey, last.chapterCount) * 100f).roundToInt()
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -105,7 +120,8 @@ fun HomeScreen(
                 Column(Modifier.weight(1f)) {
                     Text(last.title, size = 15, weight = FontWeight.ExtraBold, maxLines = 1)
                     Text(
-                        tf("of_chapters_fmt", last.chapterIndex + 1, last.chapterCount),
+                        tf("of_chapters_fmt", last.chapterIndex + 1, last.chapterCount) +
+                            if (compPct > 0) " · " + tf("completed_fmt", compPct) else "",
                         size = 11, color = WColors.Muted, weight = FontWeight.Medium,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -127,9 +143,7 @@ fun HomeScreen(
             }
         }
 
-        // mood chips
-        // full-bleed toward the end edge: widen the row past the parent's 18dp gutter so chips
-        // scroll to the screen edge (negative padding is not allowed in Compose, hence layout{})
+        // category chips
         Row(
             Modifier
                 .padding(top = 12.dp)
@@ -144,9 +158,29 @@ fun HomeScreen(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            WChip(if (lang == "ar") "قبل النوم" else "Before sleep", WIcons.Moon, active = true) { onOpenSearch() }
-            WChip(if (lang == "ar") "هادي" else "Calm", WIcons.Leaf) { onOpenSearch() }
-            WChip(if (lang == "ar") "غموض" else "Mystery", WIcons.Mystery) { onOpenSearch() }
+            val cats = if (lang == "ar") {
+                listOf(
+                    "روايات" to "رواية",
+                    "أدب عربي" to "أدب عربي",
+                    "تاريخ" to "تاريخ",
+                    "فكر وثقافة" to "فكر",
+                    "شعر" to "شعر",
+                    "علم نفس" to "علم النفس",
+                    "غموض" to "غموض",
+                )
+            } else {
+                listOf(
+                    "Novels" to "novel",
+                    "Arabic Lit" to "أدب عربي",
+                    "History" to "history",
+                    "Philosophy" to "philosophy",
+                    "Mystery" to "mystery",
+                    "Fantasy" to "fantasy",
+                )
+            }
+            cats.forEachIndexed { idx, (label, query) ->
+                WChip(label, if (idx == 0) WIcons.Books else null, active = idx == 0) { onOpenSearch(query) }
+            }
             WChip(if (lang == "ar") "همسة عشوائية" else "Random whisper", WIcons.Dice) {
                 val all = data.flatMap { it.items }
                 if (all.isNotEmpty()) {
@@ -157,7 +191,7 @@ fun HomeScreen(
             Spacer(Modifier.width(18.dp))
         }
 
-        // whisper of the day hero (first bestseller item)
+        // whisper of the day hero (first item of first row)
         data.firstOrNull()?.items?.firstOrNull()?.let { hero ->
             Box(
                 Modifier
@@ -194,6 +228,25 @@ fun HomeScreen(
                         listOfNotNull(hero.author).joinToString(" • "),
                         size = 11, color = WColors.OnTerra.copy(alpha = 0.85f), weight = FontWeight.Medium, maxLines = 1,
                     )
+                }
+            }
+        }
+
+        // smart personalized recommendations row
+        if (recommended.isNotEmpty()) {
+            SectionTitle(t("recommended_for_you"), modifier = Modifier.padding(top = 16.dp), trailing = null)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(recommended, key = { "rec_${it.key}" }) { b ->
+                    Column(
+                        Modifier
+                            .width(96.dp)
+                            .clickable { b.sources.firstOrNull()?.let { onOpenBook(b, it) } }
+                    ) {
+                        CoverImage(b.cover, b.title, b.author, b.gradIndex, Modifier.size(width = 96.dp, height = 130.dp))
+                        Spacer(Modifier.height(6.dp))
+                        Text(b.title, size = 12, weight = FontWeight.Bold, maxLines = 1)
+                        Text(b.author ?: "", size = 10, color = WColors.Muted, maxLines = 1)
+                    }
                 }
             }
         }
