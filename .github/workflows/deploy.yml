@@ -26,4 +26,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: a5aa88e4862fd0f6b4652d92337e902b
-        run: npx --yes wrangler@latest pages deploy /tmp/site --project-name whispers --branch main --commit-dirty=true
+        run: |
+          npx --yes wrangler@latest pages project create whispers --production-branch main || true
+          npx --yes wrangler@latest pages deploy /tmp/site --project-name whispers --branch main --commit-dirty=true
