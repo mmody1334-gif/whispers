@@ -174,6 +174,19 @@ export async function olSearch(q) {
   return d.docs || [];
 }
 
+// IA titles are upload noise: "تحميل كتاب مسموع : رواية X كامل mp3 برابط مباشر".
+// Strip the junk so the app can show a clean title (and a typographic cover when there is no real art).
+export function cleanIaTitle(t = '') {
+  let s = decodeEntities(t).replace(/_+/g, ' ').trim();
+  s = s.replace(/\b(mp3|mp4|128kb|64kb|320kb|pdf)\b/gi, ' ');
+  s = s.replace(/تحميل|برابط مباشر|بجودة صوت عالية|بصيغة|مجانا|مجاناً/g, ' ');
+  s = s.replace(/^\s*(الكتاب المسموع|كتاب مسموع|كتاب صوتي|كتاب صوتى|رواية صوتية|رواية مسموعة|قصة صوتية)\s*[:：\-|\u0640]?\s*/, '');
+  s = s.replace(/^\s*رواية\s+/, '');
+  s = s.replace(/\s*[|\u060C,]\s*(كتاب مسموع|كامل|كاملة|مجلة الابتسامة|mp3).*$/, '');
+  s = s.replace(/\s*[-\u2013\u2014|:：]+\s*$/, '').replace(/\s+/g, ' ').trim();
+  return s || t.trim();
+}
+
 // ---- Internet Archive ----
 // langFilter: only for curated rows; Arabic uploads rarely set language metadata,
 // so user search must NOT filter by language or it loses most Arabic novels
@@ -185,10 +198,10 @@ export async function iaSearch(q, { langFilter = false, max = 15 } = {}) {
   return (d.response?.docs || [])
     .map((x) => ({
       id: x.identifier,
-      title: Array.isArray(x.title) ? x.title[0] : x.title,
+      title: cleanIaTitle((Array.isArray(x.title) ? x.title[0] : x.title) || ''),
       creator: Array.isArray(x.creator) ? x.creator[0] : x.creator || null,
       year: parseInt(x.year) || null,
-      cover: `https://archive.org/services/img/${x.identifier}`,
+      cover: null,
     }))
     .filter((x) => x.id && x.title);
 }
@@ -205,10 +218,10 @@ export async function iaBook(id) {
   }));
   const first = (v) => (Array.isArray(v) ? v[0] : v) || null;
   return {
-    title: first(md.title) || id,
+    title: cleanIaTitle(first(md.title) || id),
     author: first(md.creator),
     description: stripTags(first(md.description) || '').slice(0, 600),
-    cover: `https://archive.org/services/img/${id}`,
+    cover: null,
     language: first(md.language),
     chapters,
   };
