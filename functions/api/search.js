@@ -1,6 +1,6 @@
 // GET /api/search?q=...
 // Unified search: GoldenAudiobooks (audio) + LibriVox (audio) + Open Library (metadata/covers).
-import { json, err, norm, gaSearch, splitGaTitle, lvSearch, olSearch, iaSearch, podSearch } from './_shared.js';
+import { json, err, norm, normAr, gaSearch, splitGaTitle, lvSearch, olSearch, iaSearch, iaSearchPhrase, podSearch } from './_shared.js';
 
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Range, Content-Type' } });
@@ -22,17 +22,19 @@ export async function onRequestGet({ request }) {
           return out;
         })
     : podSearch(q, { country: 'US' });
-  const [gaR, lvR, olR, iaR, podR] = await Promise.allSettled([
+  const [gaR, lvR, olR, iaR, iaPhraseR, podR] = await Promise.allSettled([
     gaSearch(q),
     lvSearch(q),
     olSearch(q),
     iaSearch(q),
+    arabic ? iaSearchPhrase(q) : Promise.resolve([]),
     podSearches,
   ]);
   const ga = gaR.status === 'fulfilled' ? gaR.value : [];
   const lv = lvR.status === 'fulfilled' ? lvR.value : [];
   const ol = olR.status === 'fulfilled' ? olR.value : [];
-  const ia = iaR.status === 'fulfilled' ? iaR.value : [];
+  // phrase-targeted IA hits first - they are the ones the query actually names
+  const ia = [...(iaPhraseR.status === 'fulfilled' ? iaPhraseR.value : []), ...(iaR.status === 'fulfilled' ? iaR.value : [])];
   const pod = podR.status === 'fulfilled' ? podR.value : [];
 
   const byKey = new Map();
@@ -89,21 +91,34 @@ export async function onRequestGet({ request }) {
     if (!e.language && d.language?.length) e.language = d.language[0];
   }
 
-  const nq = norm(q);
+  const nq = normAr(norm(q));
   const qWords = nq.split(' ').filter(Boolean);
   const score = (e) => {
-    const nt = norm(e.title);
+    const nt = normAr(norm(e.title));
+    const na = normAr(norm(e.author || ''));
+    const hay = `${nt} ${na}`;
     let s = 0;
-    if (nt === nq) s += 4;
-    else if (nt.startsWith(nq)) s += 3;
-    else if (nt.includes(nq)) s += 2;
-    if (qWords.every((w) => nt.includes(w))) s += 1;
+    if (nt === nq) s += 6;
+    else if (nt.startsWith(nq)) s += 4;
+    else if (nt.includes(nq)) s += 3;
+    if (na && na.includes(nq)) s += 5; // the query names the author
+    const hits = qWords.filter((w) => hay.includes(w)).length;
+    e._overlap = hits;
+    s += hits * 1.5;
+    if (hits === qWords.length) s += 2;
     s += Math.min(e.sources.length, 2) * 0.5;
     if (e.cover) s += 0.25;
     return s;
   };
-  const results = [...byKey.values()]
-    .filter((e) => e.title && norm(e.title).length > 1)
+  let pool = [...byKey.values()].filter((e) => e.title && norm(e.title).length > 1);
+  pool.forEach(score); // sets _overlap
+  if (arabic) {
+    // Arabic broad search returns heavy unrelated noise (mushafs, ruqya sets):
+    // keep only entries that share at least one folded token with the query.
+    const relevant = pool.filter((e) => e._overlap > 0);
+    if (relevant.length) pool = relevant;
+  }
+  const results = pool
     .sort((a, b) => score(b) - score(a))
     .slice(0, 24);
 

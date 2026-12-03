@@ -26,6 +26,23 @@ class Prefs(context: Context) {
         return if (sys.startsWith("ar")) "ar" else "en"
     }
 
+    // ---- recent searches: newest first, max 8 ----
+    var recentSearches: List<String>
+        get() = runCatching {
+            val a = JSONArray(sp.getString("recent_searches", "[]") ?: "[]")
+            (0 until a.length()).map { a.getString(it) }
+        }.getOrDefault(emptyList())
+        set(v) = sp.edit().putString("recent_searches", JSONArray(v.take(8)).toString()).apply()
+
+    fun addRecentSearch(q: String) {
+        val t = q.trim()
+        if (t.length < 2) return
+        val l = recentSearches.toMutableList()
+        l.remove(t)
+        l.add(0, t)
+        recentSearches = l
+    }
+
     // ---- progress: one in-progress book + per-book resume points ----
     data class Progress(
         val bookKey: String, val gradIndex: Int = -1, val title: String, val author: String?, val cover: String?,

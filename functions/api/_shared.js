@@ -59,6 +59,36 @@ export function norm(s = '') {
     .trim();
 }
 
+// Arabic-fold for matching: strip diacritics/tatweel, unify alef/ya/taa-marbuta variants.
+export function normAr(s = '') {
+  return s
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/\u0626/g, '\u064A')
+    .replace(/\u0624/g, '\u0648')
+    .replace(/\u0629/g, '\u0647');
+}
+
+// Targeted archive.org search for Arabic queries: quoted phrase on title/creator,
+// so common-word noise (mushafs, ruqya libraries) does not bury real matches.
+export async function iaSearchPhrase(q, { max = 10 } = {}) {
+  const fielded = `(title:("${q}") OR creator:("${q}")) AND mediatype:audio`;
+  const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(fielded)}` +
+    `&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=year&fl[]=downloads&sort[]=downloads+desc&rows=${max}&output=json`;
+  const d = await fetchJson(url, 12000);
+  return (d.response?.docs || [])
+    .map((x) => ({
+      id: x.identifier,
+      title: cleanIaTitle((Array.isArray(x.title) ? x.title[0] : x.title) || ''),
+      creator: cleanIaCreator(Array.isArray(x.creator) ? x.creator[0] : x.creator || null),
+      year: parseInt(x.year) || null,
+      cover: null,
+      phrase: true,
+    }))
+    .filter((x) => x.id && x.title);
+}
+
 // ---- GoldenAudiobooks parsing ----
 const GA = 'https://goldenaudiobooks.com';
 

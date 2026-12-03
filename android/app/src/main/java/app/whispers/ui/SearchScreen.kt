@@ -17,6 +17,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
+import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -29,12 +31,15 @@ import kotlinx.coroutines.launch
 @Composable
 fun SearchScreen(onOpenBook: (BookSummary, AudioSource) -> Unit) {
     val scope = rememberCoroutineScope()
-    var q by remember { mutableStateOf("") }
+    var qv by remember { mutableStateOf(TextFieldValue("")) }
     var results by remember { mutableStateOf<List<BookSummary>?>(null) }
     var searching by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     val focus = remember { FocusRequester() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { Prefs(context.applicationContext) }
+    var recent by remember { mutableStateOf(prefs.recentSearches) }
 
     fun doSearch(query: String) {
         if (query.trim().length < 2) return
@@ -43,10 +48,30 @@ fun SearchScreen(onOpenBook: (BookSummary, AudioSource) -> Unit) {
         searchJob?.cancel()
         searchJob = scope.launch {
             delay(350) // debounce
-            runCatching { Api.search(query.trim()) }
-                .onSuccess { results = it; searching = false }
-                .onFailure { failed = true; searching = false }
+            try {
+                val r = Api.search(query.trim())
+                ensureActive() // a newer keystroke cancelled us: drop this result
+                results = r
+                searching = false
+                failed = false
+                prefs.addRecentSearch(query)
+                recent = prefs.recentSearches
+            } catch (ce: CancellationException) {
+                throw ce // cancelled by a newer search: never touch state
+            } catch (e: Exception) {
+                ensureActive()
+                failed = true
+                searching = false
+            }
         }
+    }
+
+    fun clearSearch() {
+        searchJob?.cancel()
+        searching = false
+        failed = false
+        results = null
+        qv = TextFieldValue("")
     }
 
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -62,29 +87,29 @@ fun SearchScreen(onOpenBook: (BookSummary, AudioSource) -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .wCard(18.dp)
-                .border(1.5.dp, if (q.isNotEmpty()) WColors.Terra else WColors.Line, RoundedCornerShape(18.dp))
+                .border(1.5.dp, if (qv.text.isNotEmpty()) WColors.Terra else WColors.Line, RoundedCornerShape(18.dp))
                 .padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             WIcon(WIcons.Search, null, tint = WColors.Muted, size = 19.dp)
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
-                if (q.isEmpty()) Text(t("search_hint"), size = 14, color = WColors.Muted)
+                if (qv.text.isEmpty()) Text(t("search_hint"), size = 14, color = WColors.Muted)
                 BasicTextField(
-                    value = q,
-                    onValueChange = { q = it; doSearch(it) },
+                    value = qv,
+                    onValueChange = { qv = it; doSearch(it.text) },
                     singleLine = true,
                     textStyle = TextStyle(color = WColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = BodyFont),
                     cursorBrush = SolidColor(WColors.Terra),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { doSearch(q) }),
+                    keyboardActions = KeyboardActions(onSearch = { doSearch(qv.text) }),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
-            if (q.isNotEmpty()) {
+            if (qv.text.isNotEmpty()) {
                 Text(
                     t("cancel"), size = 12, weight = FontWeight.ExtraBold, color = WColors.Terra,
-                    modifier = Modifier.clickable { q = ""; results = null },
+                    modifier = Modifier.clickable { clearSearch() },
                 )
             }
         }
@@ -97,13 +122,29 @@ fun SearchScreen(onOpenBook: (BookSummary, AudioSource) -> Unit) {
                     Text(t("searching"), size = 14, color = WColors.Muted, weight = FontWeight.Medium)
                 }
             }
-            failed -> ErrorBox(t("error_network")) { doSearch(q) }
+            failed -> ErrorBox(t("error_network")) { doSearch(qv.text) }
             results == null -> {
+                if (recent.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(t("recent_searches"), size = 16, weight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                        Text(
+                            t("clear"), size = 12, weight = FontWeight.Bold, color = WColors.Muted,
+                            modifier = Modifier.clickable { prefs.recentSearches = emptyList(); recent = emptyList() },
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        recent.forEach { s ->
+                            WChip(s) { qv = TextFieldValue(s); doSearch(s) }
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                }
                 Text(t("trending_searches"), size = 16, weight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Harry Potter", "Atomic Habits", "Dune", "Pride and Prejudice").forEach { s ->
-                        WChip(s) { q = s; doSearch(s) }
+                        WChip(s) { qv = TextFieldValue(s); doSearch(s) }
                     }
                 }
             }
