@@ -12,12 +12,22 @@ export async function onRequestGet({ request }) {
   if (q.length < 2) return err('query too short', 400);
 
   const arabic = /[\u0600-\u06FF]/.test(q);
+  // Arabic podcasts live under several storefronts; merge EG/SA/AE and dedupe by feed
+  const podSearches = arabic
+    ? Promise.allSettled([podSearch(q, { country: 'EG' }), podSearch(q, { country: 'SA' }), podSearch(q, { country: 'AE' })])
+        .then((rs) => {
+          const seen = new Set();
+          const out = [];
+          for (const r of rs) if (r.status === 'fulfilled') for (const p of r.value) if (!seen.has(p.id)) { seen.add(p.id); out.push(p); }
+          return out;
+        })
+    : podSearch(q, { country: 'US' });
   const [gaR, lvR, olR, iaR, podR] = await Promise.allSettled([
     gaSearch(q),
     lvSearch(q),
     olSearch(q),
     iaSearch(q),
-    podSearch(q, { country: arabic ? 'EG' : 'US' }),
+    podSearches,
   ]);
   const ga = gaR.status === 'fulfilled' ? gaR.value : [];
   const lv = lvR.status === 'fulfilled' ? lvR.value : [];
