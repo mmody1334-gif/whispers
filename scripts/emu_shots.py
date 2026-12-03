@@ -193,6 +193,27 @@ def home_ready():
     return False
 
 
+
+def go_home():
+    """BACK until a main tab (bottom bar / search field) is in the hierarchy; relaunch
+    the app if BACK popped us out to the launcher."""
+    for attempt in range(5):
+        xml = ui_xml()
+        if "Find any book" in xml or "دوّر على أي كتاب" in xml or 'text="Library"' in xml or 'text="المكتبة"' in xml:
+            return True
+        focus = sh("adb shell dumpsys activity activities | grep -i topresumedactivity")
+        if PKG not in focus:
+            sh(f"adb shell am start -n {PKG}/.MainActivity")
+            time.sleep(8)
+            home_ready()
+            continue
+        sh("adb shell input keyevent 4")
+        time.sleep(2)
+    print("  !! could not get back to a main tab", flush=True)
+    sh("adb pull /sdcard/ui.xml shots/debug-gohome-uixml.txt")
+    return False
+
+
 def main():
     print("== install ==", flush=True)
     sh(f"adb install -r android/app/build/outputs/apk/debug/app-debug.apk", timeout=180)
@@ -310,8 +331,8 @@ def main():
         time.sleep(1)
         sh("adb shell input text aesop")
         time.sleep(7)
-        sh("adb shell input keyevent 4")  # close keyboard so results are tappable
-        time.sleep(1)
+        # no BACK here: with the keyboard up it only closes the IME, but if focus was
+        # lost it pops the whole search screen. Results are tappable either way.
         if tap_text("Volume 1"):  # "Aesop's Fables, Volume 1" - the query text itself also matches "Aesop"
             time.sleep(9)
             # chapter 1's per-row download icon = second "Download" desc (first is the header download-all)
@@ -321,12 +342,9 @@ def main():
             tap_text("Listen")
             time.sleep(10)
             shot("10-player-offline.png")
-            sh("adb shell input keyevent 4")
-            time.sleep(2)
 
     # library tabs: downloads + history
-    sh("adb shell input keyevent 4")
-    time.sleep(2)
+    go_home()
     if tap_text("Library"):
         time.sleep(4)
         if tap_text("Downloads"):
