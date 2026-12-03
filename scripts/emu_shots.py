@@ -494,6 +494,12 @@ def main():
     print("== launcher icon ==", flush=True)
     sh("adb shell input keyevent 3")  # HOME
     time.sleep(3)
+    shot("21a-launcher-fresh.png")
+    # icon can render a placeholder plate right after install; force a settle
+    sh(f"adb shell am start -n {PKG}/.MainActivity")
+    time.sleep(4)
+    sh("adb shell input keyevent 3")  # HOME again
+    time.sleep(10)
     shot("21-launcher.png")
     sh(f"adb shell am start -n {PKG}/.MainActivity")
     time.sleep(4)
