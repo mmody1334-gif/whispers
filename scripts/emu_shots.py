@@ -34,6 +34,24 @@ def shot(name, wait_before=0):
 
 
 def ui_xml():
+    xml = _dump_xml()
+    # emulator flakiness: ANR dialogs ("Pixel Launcher isn't responding") steal the
+    # window focus and empty dumps happen; dismiss with Wait / retry once
+    if not xml.strip() or "isn\'t responding" in xml or "isn't responding" in xml:
+        m = re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+        if m:
+            x = (int(m.group(1)) + int(m.group(3))) // 2
+            y = (int(m.group(2)) + int(m.group(4))) // 2
+            print(f"  dismissing ANR dialog at {x},{y}", flush=True)
+            sh(f"adb shell input tap {x} {y}")
+            time.sleep(4)
+        else:
+            time.sleep(3)
+        xml = _dump_xml()
+    return xml
+
+
+def _dump_xml():
     sh("adb shell uiautomator dump /sdcard/ui.xml")
     return sh("adb pull /sdcard/ui.xml /tmp/ui.xml && cat /tmp/ui.xml", timeout=60)
 
