@@ -696,7 +696,7 @@ export async function iaBook(id) {
       && /\.(jpe?g|png|webp)$/i.test(f.name || '')
       && !/thumb|spectrogram|waveform|_itemimage/i.test(f.name || '')
   );
-  const cover = asirTitleCover(meta?.metadata?.title)
+  const cover = asirTitleCover(bookTitle)
     || (coverFile
       ? `https://archive.org/download/${encodeURIComponent(id)}/${String(coverFile.name).split('/').map(encodeURIComponent).join('/')}`
       : `https://archive.org/services/img/${encodeURIComponent(id)}`);
