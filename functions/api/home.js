@@ -172,10 +172,10 @@ export async function onRequestGet() {
   const blank = [];
   for (const row of rows) for (const item of row.items || []) if (!item.cover) blank.push(item);
   await Promise.allSettled(blank.slice(0, 16).map(async (item) => {
-    const iaSrc = (item.sources || []).find((s) => s.src === 'ia');
-    if (iaSrc?.id) { item.cover = `https://archive.org/services/img/${iaSrc.id}`; return; }
     const c = await coverLookup(item.title, item.author).catch(() => null);
-    if (c) item.cover = c;
+    if (c) { item.cover = c; return; }
+    const iaSrc = (item.sources || []).find((s) => s.src === 'ia');
+    if (iaSrc?.id) item.cover = `https://archive.org/services/img/${iaSrc.id}`;
   }));
   return json({ rows });
 }
