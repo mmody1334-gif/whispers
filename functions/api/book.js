@@ -1,6 +1,6 @@
 // GET /api/book?src=ga|lv|ia|pod|lnk|rw|ih&id=<id>  (lnk: id is the pasted URL itself)
 // Unified book details with playable chapters in verified order.
-import { json, err, stripTags, coverLookup, gaBook, lvBook, iaBook, podBook, lnkBook, rawyBook, ihBook } from './_shared.js';
+import { json, err, stripTags, coverLookup, asirCover, gaBook, lvBook, iaBook, podBook, lnkBook, rawyBook, ihBook } from './_shared.js';
 
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Range, Content-Type' } });
@@ -53,7 +53,9 @@ export async function onRequestGet({ request }) {
     if (src === 'ia') {
       const b = await iaBook(id);
       if (!b.chapters.length) return err('no audio found for this book', 404);
-      if (!b.cover) b.cover = await coverLookup(b.title, b.author).catch(() => null);
+      const a = await asirCover(b.title).catch(() => null);
+      if (a) b.cover = a;
+      else if (!b.cover) b.cover = await coverLookup(b.title, b.author).catch(() => null);
       return json({
         id, source: 'ia', title: b.title, author: b.author, narrator: null,
         description: b.description, cover: b.cover, language: b.language,

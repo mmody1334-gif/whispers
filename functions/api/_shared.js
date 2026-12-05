@@ -125,7 +125,7 @@ export async function coverLookup(title, author, { timeoutMs = 5000 } = {}) {
 // Asir Al-Kutub (aseeralkotb.com): search page is Cloudflare-challenge gated by a
 // JS-set cookie; replay it and scrape the first result card whose slug/img matches
 // every normalized title word.
-async function asirCover(title, timeoutMs = 5000) {
+export async function asirCover(title, timeoutMs = 5000) {
   const url = `https://www.aseeralkotb.com/ar/search?q=${encodeURIComponent(title)}`;
   const UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
   const get = async (cookie) => {
