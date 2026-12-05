@@ -3,7 +3,7 @@ name: Deploy to Cloudflare Pages
 on:
   push:
     branches: [main]
-    paths: ["functions/**", "index.html", ".github/workflows/deploy.yml"]
+    paths: ["functions/**", "index.html", "book/**", ".github/workflows/deploy.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -21,6 +21,7 @@ jobs:
           mkdir /tmp/site
           cp index.html /tmp/site/
           cp -r functions /tmp/site/
+          [ -d book ] && cp -r book /tmp/site/ || true
 
       - name: Deploy
         env:
