@@ -1,7 +1,7 @@
 // GET /api/search?q=...
 // Unified search: Rawy (AR) + IslamHouse (AR) + GoldenAudiobooks + LibriVox + Internet Archive + Podcasts (Fyyd/iTunes) + Open Library (cover enrichment).
 import {
-  json, err, norm, normAr, extractSeriesIndex, arWordHits, coverLookup, asirCover,
+  json, err, norm, normAr, extractSeriesIndex, arWordHits, coverLookup,
   gaSearch, splitGaTitle, lvSearch, olSearch, iaSearch, iaSearchPhrase,
   podSearch, rawySearch, ihSearch,
 } from './_shared.js';
@@ -188,10 +188,6 @@ export async function onRequestGet({ request }) {
     if (!e.cover) {
       const c = await coverLookup(e.title, e.author);
       if (c) e.cover = c;
-    } else if ((e.sources || []).some((s) => s.src === 'ia')) {
-      // prefer the Asir Al-Kutub retail cover over the archive.org scan
-      const a = await asirCover(e.title).catch(() => null);
-      if (a) e.cover = a;
     }
   }));
   const results = top.map(({ _overlap, _score, _series, ...clean }) => clean);

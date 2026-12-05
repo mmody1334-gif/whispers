@@ -103,8 +103,6 @@ export function arWordHits(queryWords, hay) {
 export async function coverLookup(title, author, { timeoutMs = 5000 } = {}) {
   const t = String(title || '').trim();
   if (!t) return null;
-  const asir = await asirCover(t, timeoutMs).catch(() => null);
-  if (asir) return asir;
   try {
     const q = author
       ? `title=${encodeURIComponent(t)}&author=${encodeURIComponent(author)}`
@@ -772,7 +770,7 @@ export async function rawySearch(q, { max = 12 } = {}) {
     author: b.author_names || null,
     narrator: b.narrator_names || null,
     category: b.category_name || null,
-    cover: null,
+    cover: b.cover || null,
     language: 'ar',
     totalSecs: Number(b.duration_secs) || null,
     trackCount: Number(b.track_count) || null,
@@ -824,7 +822,7 @@ export async function rawyByCategory(categoryName, { excludeIds = new Set(), max
     author: b.author_names || null,
     narrator: b.narrator_names || null,
     category: b.category_name || null,
-    cover: null,
+    cover: b.cover || null,
     language: 'ar',
   }));
 }
@@ -841,7 +839,7 @@ export async function rawyFeatured(max = 12) {
     id: String(b.id),
     title: b.title,
     author: b.author_names || null,
-    cover: null,
+    cover: b.cover || null,
     language: 'ar',
   }));
 }
@@ -866,7 +864,7 @@ export async function rawyBook(id) {
     author: book.author_names || null,
     narrator: book.narrator_names || null,
     description: stripTags(book.description || '').slice(0, 600),
-    cover: null,
+    cover: ASIR_COVERS[String(id)] || null,
     language: book.language || 'ar',
     totalSecs: Number(book.duration_secs) || sorted.totalSecs,
     chapters: sorted.chapters,
