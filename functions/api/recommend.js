@@ -1,7 +1,7 @@
 // GET /api/recommend?authors=...&titles=...&exclude=...&lang=ar|en
 // Smart recommendations seeded by the user's history & saved books.
 import {
-  json, CORS, norm, normAr,
+  json, CORS, norm, normAr, arWordHits,
   rawyByPerson, rawySearch, rawyByCategory, rawyFeatured,
   ihLatest, iaSearch, iaSearchPhrase, gaSearch, gaCategory, splitGaTitle,
 } from './_shared.js';
@@ -31,11 +31,22 @@ export async function onRequestGet({ request }) {
 
   const tasks = [];
 
+  // strict person match for author-seeded candidates: every name word must appear
+  // as a whole word in the title or author, so "عمرو عبد الحميد" never matches other عبد الحميدs
+  const personOk = (a) => (b) => {
+    const words = normAr(norm(a)).split(' ').filter(Boolean);
+    if (!words.length) return false;
+    const hay = normAr(norm(`${b.title || ''} ${b.author || b.creator || ''}`));
+    return arWordHits(words, hay) === words.length;
+  };
+
   for (const a of authors.slice(0, 2)) {
     const isAr = /[\u0600-\u06FF]/.test(a);
+    const ok = personOk(a);
     tasks.push(
-      rawyByPerson(a, 'author', { max: 10 }).then((list) => list.map((b) => ({ ...b, _src: 'rw', _pts: 6 }))),
-      iaSearch(`creator:("${a}")`, { max: 8 }).then((list) => list.map((b) => ({ ...b, author: b.creator, _src: 'ia', _pts: 5 }))),
+      rawyByPerson(a, 'author', { max: 10 }).then((list) => list.filter(ok).map((b) => ({ ...b, _src: 'rw', _pts: 6 }))),
+      iaSearch(`creator:("${a}")`, { max: 8 }).then((list) => list.filter(ok).map((b) => ({ ...b, author: b.creator, _src: 'ia', _pts: 5 }))),
+      isAr ? iaSearchPhrase(a, { max: 8 }).then((list) => list.filter(ok).map((b) => ({ ...b, author: b.creator, _src: 'ia', _pts: 5 }))) : Promise.resolve([]),
     );
     if (!isAr) {
       tasks.push(gaSearch(a).then((list) => list.slice(0, 6).map((it) => {

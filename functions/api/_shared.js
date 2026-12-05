@@ -77,6 +77,27 @@ export function normAr(s = '') {
     .replace(/\u0629/g, '\u0647');
 }
 
+// Word-level Arabic match: whole words only, tolerating a leading "ال" on either side.
+// Kills substring false positives like "ارض" matching inside "الفارضية".
+export function arWordHits(queryWords, hay) {
+  // strip a leading conjunction و and/or article ال, keeping a >=3-char stem to avoid over-strip
+  const bare = (w) => {
+    const b = w.replace(/^\u0648(?=\u0627\u0644)/, '').replace(/^\u0627\u0644/, '');
+    return b.length >= 3 ? b : w;
+  };
+  const hayWords = new Set();
+  for (const w of String(hay).split(' ').filter(Boolean)) {
+    hayWords.add(w);
+    hayWords.add(bare(w));
+  }
+  let hits = 0;
+  for (const w of queryWords) {
+    if (!w) continue;
+    if (hayWords.has(w) || hayWords.has(bare(w))) hits++;
+  }
+  return hits;
+}
+
 // ---- Chapter & Book Ordering Engine ----
 
 const NAT_COLLATOR = new Intl.Collator('ar', { numeric: true, sensitivity: 'base' });

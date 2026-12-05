@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>whispers — استمع للكتاب</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Tahoma, sans-serif; }
+  body { background:#F7EFE1; color:#322314; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:28px 16px 40px; }
+  .logo { font-size:30px; font-weight:800; color:#C96F4A; letter-spacing:-.5px; }
+  .card { background:#FFFBF2; border:1px solid #E7D8BF; border-radius:24px; padding:24px; max-width:440px; width:100%; box-shadow:0 12px 30px rgba(120,70,30,.12); margin-top:18px; }
+  .cover { width:130px; height:186px; border-radius:14px; object-fit:cover; display:block; margin:0 auto; box-shadow:0 10px 22px rgba(120,70,30,.25); background:linear-gradient(160deg,#C96F4A,#8F4A2D); }
+  h1 { font-size:21px; text-align:center; margin-top:14px; line-height:1.5; }
+  .author { text-align:center; color:#977F63; font-size:15px; margin-top:4px; }
+  .meta { text-align:center; color:#B79B7B; font-size:13px; margin-top:8px; }
+  .btn { display:block; background:#C96F4A; color:#FFF6EC; font-weight:800; font-size:16.5px; border-radius:16px; padding:15px; margin-top:18px; text-decoration:none; text-align:center; }
+  .btn.ghost { background:transparent; color:#C96F4A; border:1.5px solid #C96F4A; font-size:14.5px; padding:12px; margin-top:10px; }
+  .chapters { margin-top:20px; }
+  .chapters h2 { font-size:15px; color:#977F63; margin-bottom:8px; }
+  .ch { display:flex; align-items:center; gap:10px; width:100%; background:none; border:none; border-top:1px solid #EFE3CC; padding:11px 4px; font-size:15px; color:#322314; cursor:pointer; text-align:right; }
+  .ch:active { opacity:.6; }
+  .ch .num { color:#C96F4A; font-weight:700; min-width:26px; }
+  .ch .t { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  audio { width:100%; margin-top:14px; }
+  .err { text-align:center; color:#B0503C; padding:26px 0 8px; font-size:15px; }
+  p.sub { font-size:12.5px; color:#B79B7B; margin-top:16px; text-align:center; line-height:1.7; }
+</style>
+</head>
+<body>
+  <div class="logo">whispers</div>
+  <div class="card" id="card">
+    <div class="err" id="loading">…جاري تحميل الكتاب</div>
+  </div>
+  <p class="sub">استمع مجانًا في التطبيق مع فصول مرتبة وغلاف وحفظ التقدم.<br>Free listening in the app with ordered chapters and progress sync.</p>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function main() {
+  const p = new URLSearchParams(location.search);
+  const src = p.get('src'), id = p.get('id');
+  if (!src || !id) { $('card').innerHTML = '<div class="err">رابط غير مكتمل</div>'; return; }
+  let d;
+  try {
+    const r = await fetch('/api/book?src=' + encodeURIComponent(src) + '&id=' + encodeURIComponent(id));
+    d = await r.json();
+    if (!r.ok || d.error) throw new Error(d.error || r.status);
+  } catch (e) {
+    $('card').innerHTML = '<div class="err">تعذر تحميل الكتاب، جرّب فتح التطبيق</div>' +
+      '<a class="btn" href="https://github.com/mmody1334-gif/whispers/releases/latest/download/whispers.apk">⬇ تحميل التطبيق</a>';
+    return;
+  }
+  document.title = (d.title || 'whispers') + ' — استمع مجانًا';
+  const chapters = d.chapters || [];
+  $('card').innerHTML =
+    (d.cover ? '<img class="cover" src="' + esc(d.cover) + '" alt="">' : '<div class="cover"></div>') +
+    '<h1>' + esc(d.title) + '</h1>' +
+    (d.author ? '<div class="author">' + esc(d.author) + '</div>' : '') +
+    '<div class="meta">' + chapters.length + ' فصل صوتي' + '</div>' +
+    '<a class="btn" href="https://github.com/mmody1334-gif/whispers/releases/latest/download/whispers.apk">⬇ حمّل التطبيق واستمع براحتك</a>' +
+    (chapters.length ? '<div class="chapters"><h2>أو جرّب هنا:</h2><div id="chs"></div><audio id="player" controls preload="none" style="display:none"></audio></div>' : '');
+  const chs = $('chs');
+  if (chs) {
+    chapters.slice(0, 200).forEach((c, i) => {
+      const b = document.createElement('button');
+      b.className = 'ch';
+      b.innerHTML = '<span class="num">' + (i + 1) + '</span><span class="t">' + esc(c.title || ('الفصل ' + (i + 1))) + '</span><span>▶</span>';
+      b.onclick = () => {
+        const a = $('player');
+        a.style.display = 'block';
+        a.src = '/api/stream?u=' + encodeURIComponent(c.url);
+        a.play().catch(() => {});
+        a.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      chs.appendChild(b);
+    });
+  }
+}
+main();
+</script>
+</body>
+</html>

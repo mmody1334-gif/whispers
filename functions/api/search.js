@@ -1,7 +1,7 @@
 // GET /api/search?q=...
 // Unified search: Rawy (AR) + IslamHouse (AR) + GoldenAudiobooks + LibriVox + Internet Archive + Podcasts (Fyyd/iTunes) + Open Library (cover enrichment).
 import {
-  json, err, norm, normAr, extractSeriesIndex,
+  json, err, norm, normAr, extractSeriesIndex, arWordHits,
   gaSearch, splitGaTitle, lvSearch, olSearch, iaSearch, iaSearchPhrase,
   podSearch, rawySearch, ihSearch,
 } from './_shared.js';
@@ -148,7 +148,7 @@ export async function onRequestGet({ request }) {
     else if (nt.startsWith(nq)) s += 4;
     else if (nt.includes(nq)) s += 3;
     if (na && na.includes(nq)) s += 5;
-    const hits = qWords.filter((w) => hay.includes(w)).length;
+    const hits = arabic ? arWordHits(qWords, hay) : qWords.filter((w) => hay.includes(w)).length;
     e._overlap = hits;
     s += hits * 1.5;
     if (hits === qWords.length) s += 2;
@@ -163,8 +163,13 @@ export async function onRequestGet({ request }) {
   let pool = playable;
   pool.forEach(score);
   if (arabic) {
-    const relevant = pool.filter((e) => e._overlap > 0);
-    if (relevant.length) pool = relevant;
+    // word-level relevance: every query word must match a whole word (see arWordHits)
+    const full = pool.filter((e) => e._overlap === qWords.length);
+    if (full.length) pool = full;
+    else {
+      const relevant = pool.filter((e) => e._overlap > 0);
+      if (relevant.length) pool = relevant;
+    }
   }
 
   const baseTitle = (t) => normAr(norm(t)).replace(/\b\d+\b/g, '').replace(/\s+/g, ' ').trim();

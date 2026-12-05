@@ -47,6 +47,7 @@ object WIcons {
     val Play by lazy { filled("play", "M8.6 5.8 18 12l-9.4 6.2z") }
     val Pause by lazy { filled("pause", "M7 6.9a1.4 1.4 0 0 1 1.4-1.4h.6a1.4 1.4 0 0 1 1.4 1.4v10.2a1.4 1.4 0 0 1-1.4 1.4h-.6A1.4 1.4 0 0 1 7 17.1zM13.6 6.9a1.4 1.4 0 0 1 1.4-1.4h.6a1.4 1.4 0 0 1 1.4 1.4v10.2a1.4 1.4 0 0 1-1.4 1.4H15a1.4 1.4 0 0 1-1.4-1.4z") }
     val Download by lazy { line("download", "M12 4.5v10M7.6 10.6l4.4 4.4 4.4-4.4M5 19.2h14") }
+    val Share by lazy { line("share", "M16.6 8.1a2.5 2.5 0 1 0-2.4-3.1L8.9 8.9a2.5 2.5 0 1 0 0 3.7l5.3 3.9a2.5 2.5 0 1 0 .9-1.4l-5.3-3.9a2.6 2.6 0 0 0 0-1.1l5.3-3.9c.4.5 1 .9 1.5.9z") }
     val Check by lazy { line("check", "M5 12.6l4.4 4.4L19 7.4") }
     val Trash by lazy { line("trash", "M5 7h14M10 7V5.4A1.4 1.4 0 0 1 11.4 4h1.2A1.4 1.4 0 0 1 14 5.4V7M6.6 7l.7 11.3a1.6 1.6 0 0 0 1.6 1.5h6.2a1.6 1.6 0 0 0 1.6-1.5L17.4 7M10 11v5.4M14 11v5.4") }
     val History by lazy { line("history", "M4.6 12a7.4 7.4 0 1 1 2.1 5.2M4.6 12H3M4.6 12l1.7-1.9M12 8.2v4l3 1.7") }

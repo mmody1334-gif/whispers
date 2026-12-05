@@ -1,5 +1,7 @@
 package app.whispers.ui
 
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,6 +50,7 @@ fun DetailsScreen(
     var compTick by remember { mutableStateOf(0) }
     var bmTick by remember { mutableStateOf(0) }
 
+    val ctx = LocalContext.current
     val dlTick by Downloads.tick.collectAsState()
     val playerUi by PlayerManager.ui.collectAsState()
 
@@ -128,7 +131,21 @@ fun DetailsScreen(
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         WIcon(WIcons.Back, "back", tint = WColors.Muted, modifier = Modifier.clickable { onBack() })
-                        SourceTag(activeSource.src)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            WIcon(
+                                WIcons.Share, t("share"), tint = WColors.Muted,
+                                modifier = Modifier.clickable {
+                                    val link = "https://whispers-dku.pages.dev/book/?src=" + activeSource.src + "&id=" + android.net.Uri.encode(activeSource.id)
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, d.title + (d.author?.let { " - $it" } ?: "") + "\n" + link)
+                                    }
+                                    ctx.startActivity(Intent.createChooser(send, null))
+                                },
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            SourceTag(activeSource.src)
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
                     CoverImage(
