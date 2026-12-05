@@ -98,11 +98,30 @@ export function arWordHits(queryWords, hay) {
   return hits;
 }
 
+// Match a book title against the Asir title map: all significant slug words must
+// appear in the normalized title (single-word slugs must be >=4 chars).
+const ASIR_STOP = new Set(['سلسله', 'اجزاء', 'الجزء', 'جزء', 'روايه', 'كتاب', 'ال']);
+export function asirTitleCover(title) {
+  const t = normAr(norm(title || ''));
+  if (!t) return null;
+  const twords = new Set(t.split(' ').filter(Boolean));
+  let best = null;
+  for (const [key, val] of Object.entries(ASIR_TITLES)) {
+    const words = val.w || key.split(' ').filter((w) => !ASIR_STOP.has(w) && w.length >= 2);
+    if (!words.length) continue;
+    if (words.length === 1 && (words[0].length < 4 || !t.split(' ').slice(0, 3).includes(words[0]))) continue;
+    if (words.every((w) => twords.has(w))) { best = val.c || val; if (words.length >= 2) break; }
+  }
+  return best;
+}
+
 // Cover lookup by title (+author): Asir Al-Kutub (عصير الكتب) retail covers first,
 // then Open Library, then Google Books.
 export async function coverLookup(title, author, { timeoutMs = 5000 } = {}) {
   const t = String(title || '').trim();
   if (!t) return null;
+  const asir = asirTitleCover(t);
+  if (asir) return asir;
   try {
     const q = author
       ? `title=${encodeURIComponent(t)}&author=${encodeURIComponent(author)}`
@@ -608,7 +627,7 @@ export async function iaSearchPhrase(q, { max = 10 } = {}) {
       title: cleanIaTitle((Array.isArray(x.title) ? x.title[0] : x.title) || ''),
       creator: cleanIaCreator(Array.isArray(x.creator) ? x.creator[0] : x.creator || null),
       year: parseInt(x.year) || null,
-      cover: x.identifier ? `https://archive.org/services/img/${x.identifier}` : null,
+      cover: asirTitleCover(x.title) || (x.identifier ? `https://archive.org/services/img/${x.identifier}` : null),
       phrase: true,
     }))
     .filter((x) => x.id && x.title);
@@ -625,7 +644,7 @@ export async function iaSearch(q, { langFilter = false, max = 15 } = {}) {
       title: cleanIaTitle((Array.isArray(x.title) ? x.title[0] : x.title) || ''),
       creator: cleanIaCreator(Array.isArray(x.creator) ? x.creator[0] : x.creator || null),
       year: parseInt(x.year) || null,
-      cover: x.identifier ? `https://archive.org/services/img/${x.identifier}` : null,
+      cover: asirTitleCover(x.title) || (x.identifier ? `https://archive.org/services/img/${x.identifier}` : null),
     }))
     .filter((x) => x.id && x.title);
 }
@@ -677,9 +696,10 @@ export async function iaBook(id) {
       && /\.(jpe?g|png|webp)$/i.test(f.name || '')
       && !/thumb|spectrogram|waveform|_itemimage/i.test(f.name || '')
   );
-  const cover = coverFile
-    ? `https://archive.org/download/${encodeURIComponent(id)}/${String(coverFile.name).split('/').map(encodeURIComponent).join('/')}`
-    : `https://archive.org/services/img/${encodeURIComponent(id)}`;
+  const cover = asirTitleCover(meta?.metadata?.title)
+    || (coverFile
+      ? `https://archive.org/download/${encodeURIComponent(id)}/${String(coverFile.name).split('/').map(encodeURIComponent).join('/')}`
+      : `https://archive.org/services/img/${encodeURIComponent(id)}`);
 
   return {
     title: bookTitle,
@@ -693,7 +713,7 @@ export async function iaBook(id) {
 }
 
 // ---- Rawy (rawy.net — 2,500+ Arabic audiobooks) ----
-import { ASIR_COVERS } from './asir-covers.js';
+import { ASIR_COVERS, ASIR_TITLES } from './asir-covers.js';
 
 const RAWY_BASE = 'https://rawy.net';
 const RAWY_AUDIO_BASE = 'https://makhzan.nuqayah.org/rawy';
