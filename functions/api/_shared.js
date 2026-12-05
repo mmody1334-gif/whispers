@@ -693,6 +693,8 @@ export async function iaBook(id) {
 }
 
 // ---- Rawy (rawy.net — 2,500+ Arabic audiobooks) ----
+import { ASIR_COVERS } from './asir-covers.js';
+
 const RAWY_BASE = 'https://rawy.net';
 const RAWY_AUDIO_BASE = 'https://makhzan.nuqayah.org/rawy';
 const RAWY_TTL = 3600_000;
@@ -734,7 +736,10 @@ export async function rawyCatalog() {
   const dataArr = d?.nodes?.[2]?.data || d?.nodes?.find((n) => Array.isArray(n?.data))?.data;
   const root = parseDevalue(dataArr);
   const books = Array.isArray(root?.books) ? root.books : [];
-  if (books.length) _rawyCache = { ts: Date.now(), books };
+  if (books.length) {
+    for (const b of books) b.cover = ASIR_COVERS[String(b.id)] || null;
+    _rawyCache = { ts: Date.now(), books };
+  }
   return books;
 }
 
