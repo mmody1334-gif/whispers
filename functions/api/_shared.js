@@ -98,6 +98,61 @@ export function arWordHits(queryWords, hay) {
   return hits;
 }
 
+// Cover lookup by title (+author): Asir Al-Kutub (عصير الكتب) retail covers first,
+// then Open Library, then Google Books.
+export async function coverLookup(title, author, { timeoutMs = 5000 } = {}) {
+  const t = String(title || '').trim();
+  if (!t) return null;
+  const asir = await asirCover(t, timeoutMs).catch(() => null);
+  if (asir) return asir;
+  try {
+    const q = author
+      ? `title=${encodeURIComponent(t)}&author=${encodeURIComponent(author)}`
+      : `q=${encodeURIComponent(t)}`;
+    const d = await fetchJson(`https://openlibrary.org/search.json?${q}&fields=cover_i&limit=1`, timeoutMs);
+    const ci = d?.docs?.[0]?.cover_i;
+    if (ci) return `https://covers.openlibrary.org/b/id/${ci}-M.jpg`;
+  } catch { /* fall through */ }
+  try {
+    const q = `intitle:${t}` + (author ? `+inauthor:${author}` : '');
+    const d = await fetchJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&fields=items(volumeInfo(imageLinks))&maxResults=1`, timeoutMs);
+    const thumb = d?.items?.[0]?.volumeInfo?.imageLinks?.thumbnail;
+    if (thumb) return String(thumb).replace(/^http:\/\//, 'https://');
+  } catch { /* no cover found */ }
+  return null;
+}
+
+// Asir Al-Kutub (aseeralkotb.com): search page is Cloudflare-challenge gated by a
+// JS-set cookie; replay it and scrape the first result card whose slug/img matches
+// every normalized title word.
+async function asirCover(title, timeoutMs = 5000) {
+  const url = `https://www.aseeralkotb.com/ar/search?q=${encodeURIComponent(title)}`;
+  const UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
+  const get = async (cookie) => {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { 'User-Agent': UA, Accept: 'text/html', ...(cookie ? { Cookie: cookie } : {}) },
+      cf: { cacheTtl: 3600, cacheEverything: false },
+    });
+    if (!res.ok) throw new Error(`asir ${res.status}`);
+    return res.text();
+  };
+  let html = await get(null);
+  const ck = html.match(/AserElKotb=([a-f0-9]{16,})/);
+  if (ck && html.length < 10000) html = await get(`AserElKotb=${ck[1]}`);
+  const words = norm(title).split(/\s+/).filter((w) => w.length >= 2);
+  if (!words.length) return null;
+  const re = /href="https:\/\/www\.aseeralkotb\.com\/ar\/books\/([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const img = m[2].match(/(https:\/\/cdn\.aseeralkotb\.com\/storage\/media\/[^\s"]+?\.(?:webp|jpg|jpeg|png))/);
+    if (!img) continue;
+    const hay = norm(decodeURIComponent(m[1]) + ' ' + decodeURIComponent(img[1]));
+    if (words.every((w) => hay.includes(w))) return img[1];
+  }
+  return null;
+}
+
 // ---- Chapter & Book Ordering Engine ----
 
 const NAT_COLLATOR = new Intl.Collator('ar', { numeric: true, sensitivity: 'base' });
@@ -555,7 +610,7 @@ export async function iaSearchPhrase(q, { max = 10 } = {}) {
       title: cleanIaTitle((Array.isArray(x.title) ? x.title[0] : x.title) || ''),
       creator: cleanIaCreator(Array.isArray(x.creator) ? x.creator[0] : x.creator || null),
       year: parseInt(x.year) || null,
-      cover: null,
+      cover: x.identifier ? `https://archive.org/services/img/${x.identifier}` : null,
       phrase: true,
     }))
     .filter((x) => x.id && x.title);
@@ -572,7 +627,7 @@ export async function iaSearch(q, { langFilter = false, max = 15 } = {}) {
       title: cleanIaTitle((Array.isArray(x.title) ? x.title[0] : x.title) || ''),
       creator: cleanIaCreator(Array.isArray(x.creator) ? x.creator[0] : x.creator || null),
       year: parseInt(x.year) || null,
-      cover: null,
+      cover: x.identifier ? `https://archive.org/services/img/${x.identifier}` : null,
     }))
     .filter((x) => x.id && x.title);
 }
@@ -626,7 +681,7 @@ export async function iaBook(id) {
   );
   const cover = coverFile
     ? `https://archive.org/download/${encodeURIComponent(id)}/${String(coverFile.name).split('/').map(encodeURIComponent).join('/')}`
-    : null;
+    : `https://archive.org/services/img/${encodeURIComponent(id)}`;
 
   return {
     title: bookTitle,

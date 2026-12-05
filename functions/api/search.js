@@ -1,7 +1,7 @@
 // GET /api/search?q=...
 // Unified search: Rawy (AR) + IslamHouse (AR) + GoldenAudiobooks + LibriVox + Internet Archive + Podcasts (Fyyd/iTunes) + Open Library (cover enrichment).
 import {
-  json, err, norm, normAr, extractSeriesIndex, arWordHits,
+  json, err, norm, normAr, extractSeriesIndex, arWordHits, coverLookup,
   gaSearch, splitGaTitle, lvSearch, olSearch, iaSearch, iaSearchPhrase,
   podSearch, rawySearch, ihSearch,
 } from './_shared.js';
@@ -182,7 +182,14 @@ export async function onRequestGet({ request }) {
     return 0;
   });
 
-  const results = sorted.slice(0, 24).map(({ _overlap, _score, _series, ...clean }) => clean);
+  const top = sorted.slice(0, 24);
+  // fill missing covers (Open Library / Google Books) on the visible results only
+  await Promise.allSettled(top.slice(0, 8).map(async (e) => {
+    if (e.cover) return;
+    const c = await coverLookup(e.title, e.author);
+    if (c) e.cover = c;
+  }));
+  const results = top.map(({ _overlap, _score, _series, ...clean }) => clean);
 
   return json({
     query: q,

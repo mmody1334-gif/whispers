@@ -1,7 +1,7 @@
 // GET /api/home
 // Curated home rows for the app (server-driven content).
 import {
-  json, gaCategory, splitGaTitle, lvLatest, iaSearch, podSearch,
+  json, coverLookup, gaCategory, splitGaTitle, lvLatest, iaSearch, podSearch,
   rawyFeatured, ihLatest,
 } from './_shared.js';
 
@@ -168,5 +168,14 @@ export async function onRequestGet() {
     });
   }
 
+  // Fill missing covers: ia items get services/img, others look up Open Library / Google Books.
+  const blank = [];
+  for (const row of rows) for (const item of row.items || []) if (!item.cover) blank.push(item);
+  await Promise.allSettled(blank.slice(0, 16).map(async (item) => {
+    const iaSrc = (item.sources || []).find((s) => s.src === 'ia');
+    if (iaSrc?.id) { item.cover = `https://archive.org/services/img/${iaSrc.id}`; return; }
+    const c = await coverLookup(item.title, item.author).catch(() => null);
+    if (c) item.cover = c;
+  }));
   return json({ rows });
 }
